@@ -1,8 +1,9 @@
+import {addLinks} from './print-geometry.js';
 import { longDate, makeSchedule } from '../features/schedule.js';
 import { publicList } from '../features/planning.js';
 
 // A visual first page followed by structured, date-ordered text.
-export async function taggedEdition(blob, doc, filter, layout) {
+export async function taggedEdition(blob, doc, filter, layout,links=[]) {
   const lib = await import('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm');
   const { PDFDocument, PDFName, PDFNumber, PDFHexString, PDFOperator, StandardFonts, rgb } = lib;
   const pdf = await PDFDocument.create(),
@@ -48,7 +49,7 @@ export async function taggedEdition(blob, doc, filter, layout) {
   newPage([width,height]);
   const image = await pdf.embedPng(await blob.arrayBuffer());
   begin('Figure', doc.title + '. Monthly grid. The complete event list follows in date order.');
-  page.drawImage(image, { x: 0, y: 0, width, height });
+  page.drawImage(image, { x: 0, y: 0, width, height });addLinks(pdf,page,links,lib.PDFString);
   end();
   newPage();
   const ink = rgb(0.08, 0.18, 0.26),

@@ -13,7 +13,7 @@ import { bindPublication } from '../ui/publication.js';
 import { makeSchedule, today, endOfMonth, shortDate } from '../features/schedule.js';
 import { flash } from '../ui/toasts.js';
 
-let baseline;
+let baseline,record;
 const past = [],
   future = [];
 function syncHistory() {
@@ -33,7 +33,7 @@ function notify(message) {
 }
 export function checkpoint(doc, reason) {
   if (!baseline || baseline.docId !== doc.docId) return;
-  const old = baseline;
+  const old = baseline;record?.(old,doc,reason);
   const altered=doc.events.find(e=>JSON.stringify(e)!==JSON.stringify(old.events.find(x=>x.id===e.id)))||old.events.find(e=>!doc.events.some(x=>x.id===e.id));
   const cell=Object.keys({...old.cells,...doc.cells}).find(k=>JSON.stringify(old.cells[k])!==JSON.stringify(doc.cells[k]));
   state.lastChanged=state.actionDate||altered?.startDate||cell||state.activeDate||'';
@@ -102,7 +102,7 @@ export function setup(api) {
   api.notice = notify;
   bindEditing(state, api);
   bindRecovery(state, api);
-  bindPublication(state, api);bindStudio(state,api);bindDesk(state,api);bindPrograms(state,api);bindWorkbench(state,api);
+  bindPublication(state, api);bindStudio(state,api);bindDesk(state,api);bindPrograms(state,api);bindWorkbench(state,api);record=api.track13;
   el('closeSide').onclick = () => el('sidePanel').classList.add('d-none');
   el('dismissUndo').onclick = () => (el('undoBanner').hidden = true);
   const step = (redo) => {

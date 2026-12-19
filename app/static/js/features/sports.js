@@ -105,7 +105,7 @@ export function gamesFor(month,leagues) {
       .map(([league, phase, id, date, time, opponent, home, location]) => ({
         id: league + '-' + date + '-' + opponent,
         title: teams[league].name + (home ? ' vs. ' : ' at ') + opponent,
-        league,
+        league,opponent,
         source: 'sports',
         startDate: date,
         endDate: date,
@@ -120,6 +120,10 @@ export function gamesFor(month,leagues) {
   );
 }
 export const prepareSports=(month,leagues)=>Promise.all(leagues.map(key=>refresh(key,month,()=>{})));
+export function gameStatus(key,month){
+ const id=key+season(key,month),r=loaded.get(id);
+ return !r?requests.has(id)?'Checking schedule':'Switch on to refresh':r.offline?'Offline · Saved data':r.rows?.length?'':'Schedule not published'
+}
 export function syncSports(state, api) {
   const month = state.doc.month,
     status = document.getElementById('sportsStatus');

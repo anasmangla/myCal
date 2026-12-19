@@ -1,3 +1,5 @@
+import {lowInk} from './palettes.js';
+import {preparePrint,mapRects,addLinks} from './print-geometry.js';
 import {inventory,placeKey} from './verification.js';
 import {fitBands} from './program-view.js';
 function proofChecks(sheet) {
@@ -22,7 +24,7 @@ function proofChecks(sheet) {
       return sum + [0.2126, 0.7152, 0.0722][i] * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
     }, 0);
   for (const label of sheet.querySelectorAll(
-    '.event-chip,.weekband,.keyTitle,.keyItem,.day-number,.cell-note-preview,.cancelTag,.stamp,.legend span,.urdu',
+    '.event-chip,.weekband,.observance13,.keyTitle,.keyItem,.day-number,.cell-note-preview,.cancelTag,.stamp,.legend span,.urdu',
   )) {
     if (!label.textContent.trim()) continue;
     let bg = [255, 255, 255],
@@ -40,7 +42,7 @@ function proofChecks(sheet) {
 }
 function sheetHolder(node, options) {
   const width = options.paper === 'A4' ? 1123 : 1056,
-    height = options.paper === 'A4' ? 794 : 816;
+    height = options.weekDays?(options.weekHeight||475):options.paper === 'A4' ? 794 : 816;
   // Render at letter size regardless of the screen width or preview zoom.
   const holder = document.createElement('div');
   holder.style.cssText =
@@ -54,7 +56,7 @@ function sheetHolder(node, options) {
   holder.style.width = width + 'px';
   holder.style.height = height + 'px';
   const grid = sheet.querySelector('.month-grid');
-  grid.classList.remove('focusWeek');
+  grid.classList.remove('focusWeek');preparePrint(sheet,options);if(options.inkPage)lowInk(sheet);
   if (options.heights?.length === grid.querySelectorAll('.day-cell').length / 7)
     grid.style.gridTemplateRows = options.heights.map((n) => 'minmax(0,' + n + 'fr)').join(' ');
   holder.append(sheet);
@@ -121,7 +123,7 @@ function layoutMetrics(sheet, options) {
       outside.push({ ...rect, label });
   }
   return {
-    clipped: [...clipped].filter(Boolean),
+    links:mapRects(sheet,options),clipped: [...clipped].filter(Boolean),
     lowText,
     outside,
     targets,
@@ -170,14 +172,14 @@ export async function captureSheet(node, scale = 3, gray = false, options = {}) 
     holder.remove();
   }
 }
-export async function pdfFromImage(blob, paper) {
-  const { PDFDocument } = await import('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm');
+export async function pdfFromImage(blob, paper,links=[]) {
+  const { PDFDocument, PDFString } = await import('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm');
   const file = await PDFDocument.create();
   const image = await file.embedPng(await blob.arrayBuffer());
   const [width, height] = paper === 'A4' ? [841.89, 595.28] : [792, 612];
   const page = file.addPage([width, height]);
   page.drawImage(image, { x: 0, y: 0, width, height });
-  return new Blob([await file.save()], { type: 'application/pdf' });
+  addLinks(file,page,links,PDFString);return new Blob([await file.save()], { type: 'application/pdf' });
 }
 export function downloadBlob(blob, name) {
   const a = document.createElement('a');

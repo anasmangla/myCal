@@ -1,3 +1,4 @@
+import {ledgerFor} from './distribution.js';
 import { el, esc } from './planner.js';
 import { makeSchedule, today, shortDate } from '../features/schedule.js';
 import { series, changesSince, describe } from '../features/planning.js';
@@ -6,7 +7,7 @@ import { captureSheet, downloadBlob } from './community.js';
 import { pdfImage, encode, verify } from './verification.js';
 import { related } from './related.js';
 
-function windowFor(title, content) {
+export function windowFor(title, content) {
   const d = document.createElement('dialog');
   d.className = 'compareBox';
   d.innerHTML = `<header><strong>${esc(title)}</strong><button>Close</button></header>${content}`;
@@ -26,20 +27,24 @@ export async function canvasOf(blob) {
   image.close();
   return c;
 }
-async function prior(state, proof) {
+export async function prior(state, proof) {
   const { month, settings } = state.doc,
     shared = settings.shared;
   const marked = [shared?.fileId, ...(shared?.previousFiles || []).slice().reverse()].filter(Boolean);
   if (!marked.length) throw Error('Mark a file shared in Files to set a comparison page.');
   const files = await catalog(month);
-  for (const id of marked) {
+  const kind=el('baseFormat13')?.value||'';
+  const ledger=ledgerFor(shared,files);
+  const best=kind?ledger[proof.filter+'|'+kind]:Object.values(ledger).filter(r=>r.filter===proof.filter).sort((a,b)=>marked.indexOf(a.fileId)-marked.indexOf(b.fileId))[0];
+  if(!best)throw Error('No shared '+(kind||'file')+' copy for this audience yet.');
+  for (const id of [best.fileId]) {
     const file = files.find((x) => x.id === id),
       i = file?.copies.findIndex((x) => x.filter === proof.filter) ?? -1;
-    if (i >= 0) return { file, snap: file.copies[i], i };
+    if (i >= 0) return { file, snap: file.copies[i], i,kind:best.kind };
   }
   throw Error('There is no archived shared page for this audience.');
 }
-async function oldPage({ file, i }) {
+async function oldPage({ file, i,kind }) {
   const blob = await readFile(file.month, file);
   if (!file.file.endsWith('.zip')) return canvasOf(blob);
   const bytes = await blob.arrayBuffer(),
@@ -55,7 +60,7 @@ async function oldPage({ file, i }) {
     entries.push({ name, from, len });
     n = from + len;
   }
-  const png = entries.filter((x) => x.name.endsWith('.png'))[i],
+  const png = !['pdf','tagged'].includes(kind)&&entries.filter((x) => x.name.endsWith('.png')&&!/-week-\d+/.test(x.name))[i],
     entry = png || entries.filter((x) => x.name.endsWith('.pdf'))[i];
   if (!entry) throw Error('The archived page is unavailable.');
   return canvasOf(blob.slice(entry.from, entry.from + entry.len, png ? 'image/png' : 'application/pdf'));
@@ -236,7 +241,7 @@ export function outputTools(state, api, opts, get, change) {
     fitKey: (p) => alternative(p, opts, api, change),
     comparePages: async (p) => {
       const old = await prior(state, p);
-      compare(await oldPage(old), await canvasOf(p.blob), old.file.name + ' · ' + p.filter);
+      compare(await oldPage(old), await canvasOf(['pdf','tagged'].includes(old.kind)?p.full:p.blob), old.file.name+' · '+old.kind.toUpperCase() + ' · ' + p.filter);
     },
     changeCard: async (p) => correction(await prior(state, p), p, state),
     relatedMonths: (p) => related(state, api, opts, p, windowFor, canvasOf),

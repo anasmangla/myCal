@@ -1,5 +1,13 @@
 # myCal
 
+## Desktop editing and distribution
+
+* Use Ctrl-click for selection tools and right-click for Select similar. F4 repeats a field after a preview. Edits restores a field. Two months supports drag, review, move and duplicate.
+* Open All sessions on a program to paste tab-separated rows, repeat on weekdays or weekends, or move or copy one session. Times use Buffalo local time. Check Ends next day for an overnight session. Select Highlights or use Day count, titles & printed details to adjust banners and the date strip.
+* Styles opens palette sets, symbols, linked favorites and pattern controls. Approved months stay locked.
+* Export includes optional low-ink PDF output, approved public map links, custom line breaks, a pixel-size preview, missing-date review and a monthly plus weekly PNG package. Files → Record separately tracks which audience received each format. Recording a copy sends nothing.
+* Sports are optional. For local schedule identification the calendar includes 56 px team marks from the ESPN [NHL](https://site.api.espn.com/apis/site/v2/sports/hockey/nhl/teams?limit=50) and [NFL](https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams?limit=50) directories. Logos belong to their respective owners. The export panel can switch off team logos independently.
+
 ## Publishing the desktop calendar
 
 [Anasonix](https://anasonix.com/myCal/) serves the password-protected desktop edition. GitHub Pages serves a separate browser-local calendar and the public subscription. The Flask app is a separate legacy entry point.

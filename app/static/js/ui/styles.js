@@ -1,3 +1,4 @@
+import { paletteDesk, saveFavorite } from './palettes.js';
 import { el, esc, panel, close } from './planner.js';
 import { series, ordered } from '../features/planning.js';
 import { themes, patterns, typeOf, programFor } from '../features/program.js';
@@ -200,14 +201,15 @@ export function bindStyles(state, api, selected) {
     const choices = [...themes.map(preset), ...(api.desk.config.customStyles || [])];
     const dialog = panel(
       'Colors & patterns',
-      `<div class="panelActions"><button id="orderBands">Banner order & headings</button><button id="styleCheck">Check similar styles</button></div>
+      `<div class="panelActions"><button id="pack13">Color sets & venue symbols</button><button id="orderBands">Banner order & headings</button><button id="styleCheck">Check similar styles</button></div>
  <div class="stylePreview" id="styleSample"></div>
  <div class="styleSwatches">${choices.map((p) => `<button>${esc(p.name)}</button>`).join('')}</div>
  <section class="paintFields">
  <label>Legend label<input id="styleName" maxlength="28"></label><label>Color<input id="styleColor" type="color"></label>
  <label>Pattern<select id="stylePattern">${patterns.map((k) => opt(k)).join('')}</select></label>
  <label>Placement<select id="stylePlace">${opt('whole', 'Entire bar') + opt('top', 'Top stripe') + opt('left', 'Left tab')}</select></label>
- <label>Size<input id="styleSize" type="range" min="5" max="24"></label><label>Intensity<input id="styleStrength" type="range" min="6" max="55"></label></section>
+ <label>Size<input id="styleSize" type="range" min="5" max="24"></label><label>Intensity<input id="styleStrength" type="range" min="6" max="55"></label><label title="Patterned edge width, zero uses Placement">Clear text · edge width<input id="styleClearance" type="range" min="0" max="28" value="0"></label></section>
+ <div class="dualHead"><output id="styleContrast"></output><label><input id="linkStyle13" type="checkbox"> Link to named favorite</label></div>
  <div class="panelActions"><button id="keepStyle">☆ Save favorite</button><button id="paintOnce" title="Double-click to paint repeatedly"><i class="bi bi-brush"></i> Paintbrush</button></div>
  <label>Apply to<select id="targetStyle">${it ? opt('one', it.event.title) : ''}${Object.entries(types)
    .map(([k, v]) => opt(k, 'Rule · ' + v))
@@ -215,8 +217,13 @@ export function bindStyles(state, api, selected) {
      '',
    )}</select></label><p id="styleCount"></p><div class="panelActions"><button id="resetStyle">Clear override</button><button id="saveStyle" class="primary">Apply style</button></div>`,
     );
-    const props = ['Name', 'Color', 'Pattern', 'Place', 'Size', 'Strength'];
-    const read = () => Object.fromEntries(props.map((k) => [k.toLowerCase(), el('style' + k).value]));
+    const props = ['Name', 'Color', 'Pattern', 'Place', 'Size', 'Strength', 'Clearance'];
+    el('pack13').onclick = () => paletteDesk(state, api);
+    const read = () => {
+      const p = Object.fromEntries(props.map((k) => [k.toLowerCase(), el('style' + k).value]));
+      if (el('linkStyle13').checked) p.link = p.name.trim();
+      return p;
+    };
     const preview = () => {
       const k = el('targetStyle').value,
         targets =
@@ -231,7 +238,13 @@ export function bindStyles(state, api, selected) {
               );
       const n = el('styleSample');
       n.textContent = (targets[0] || it || list[0])?.event.title || 'Weekend retreat';
-      swatch(n, read());
+      const ratio = swatch(n, read());
+      el('styleContrast').textContent =
+        (ratio < 4.5 ? 'Increase edge width or reduce intensity · ' : '') +
+        ratio.toFixed(1) +
+        ':1 · ' +
+        (n.style.color === 'white' ? 'White' : 'Dark') +
+        ' text';
       el('styleCount').textContent =
         targets.length +
         (targets.length === 1 ? ' event' : ' events') +
@@ -240,7 +253,8 @@ export function bindStyles(state, api, selected) {
       el('resetStyle').textContent = k === 'one' ? 'Use month rule' : 'Remove rule';
     };
     const fill = (p) => {
-      for (const k of props) el('style' + k).value = p[k.toLowerCase()];
+      for (const k of props) el('style' + k).value = p[k.toLowerCase()] ?? 0;
+      el('linkStyle13').checked = !!p.link;
       preview();
     };
     dialog.querySelectorAll('.styleSwatches button').forEach((n, i) => {
@@ -256,17 +270,37 @@ export function bindStyles(state, api, selected) {
       const k = target.value;
       const p = read();
       if (!p.name.trim()) return alert('Name this template.');
-      const old = api.desk.config.customStyles || [];
-      api.desk.settings({ customStyles: [...old.filter((x) => x.name !== p.name), p] });
-      api.styles(it);
-      el('targetStyle').value = k;
-      fill(p);
+      saveFavorite(state, api, p, () => {
+        api.styles(it);
+        el('targetStyle').value = k;
+        [...document.querySelectorAll('.styleSwatches button')]
+          .findLast((b) => b.textContent === p.name.trim())
+          ?.click();
+        el('linkStyle13').checked = !!p.link;
+      });
     };
+    function canLink(p) {
+      if (!p || p.link === undefined) return true;
+      const fav = api.desk.config.customStyles?.find((x) => x.name === p.link);
+      if (!fav || props.some((k) => String(fav[k.toLowerCase()] ?? 0) !== String(p[k.toLowerCase()] ?? 0))) {
+        alert('Save the current settings as a named favorite first.');
+        return false;
+      }
+      if (
+        prefs.linkedStyles?.[p.link] &&
+        JSON.stringify(fav) !== JSON.stringify(prefs.linkedStyles[p.link])
+      ) {
+        alert('This draft uses an earlier version. Update it with Save favorite or uncheck Link.');
+        return false;
+      }
+      return true;
+    }
     let timer;
     el('paintOnce').onclick = (e) => {
       clearTimeout(timer);
       const p = read(),
         keep = e.detail > 1;
+      if (!canLink(p)) return;
       timer = setTimeout(
         () => {
           close();
@@ -278,7 +312,7 @@ export function bindStyles(state, api, selected) {
     el('orderBands').onclick = () => bands(state, api);
     el('styleCheck').onclick = () => collisions(state, api);
     function apply(p) {
-      if (!api.editable()) return;
+      if (!api.editable() || !canLink(p)) return;
       if (target.value === 'one') {
         const patch = { paint: p };
         if (!p && it.program)

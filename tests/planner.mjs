@@ -431,3 +431,130 @@ test('Style rules preserve manual choices, and fit changes are confined to a pro
   p.styled = true;
   assert.equal(cell(doc).paint, null);
 });
+
+import {
+  splitRows,
+  joinRows,
+  transfer,
+  insertPaste,
+  repeated,
+  showSession,
+  sessionIssue,
+} from '../app/static/js/features/program-tools.js';
+import { contrast } from '../app/static/js/ui/swatch.js';
+import { ledgerFor, updateLedger, parts } from '../app/static/js/features/distribution.js';
+test('Paste validates all dates and times and keeps overridden sessions', () => {
+  const initial = { 0: { activity: 'Setup', private: true }, 2: { gap: true } };
+  const r = insertPaste('2027-03-13\t10 PM\t1 AM\tVigil\tMain hall\tAtfal\tyes', initial, '2027-03-13', 4, [
+    'Atfal',
+  ]);
+  assert.equal(r.next[0].more[0].end, '01:00');
+  assert.equal(r.next[0].private, true);
+  assert.deepEqual(joinRows(splitRows(r.next[0])), r.next[0]);
+  assert.throws(
+    () => insertPaste('2027-03-15\t13:00\t14:00\tReading', initial, '2027-03-13', 4, []),
+    /break/,
+  );
+  assert.ok(sessionIssue({ start: '22:00', end: '01:00' }));
+  const moved = transfer(r.next, 0, 1, 1, false);
+  assert.equal(moved[1].audience, 'Atfal');
+  assert.equal(moved[1].overnight, true);
+  assert.equal(moved[0].private, true);
+  assert.ok(!moved[0].more);
+  assert.throws(() => transfer(r.next, 0, 1, 2, false), /cancelled/);
+  assert.equal(transfer(r.next, 0, 0, 3, true)[3].private, true);
+});
+test('Repeats respect weekdays, weekends, exceptions and breaks', () => {
+  const days = { 1: { cancelled: true }, 3: { gap: true }, 5: { activity: 'Trip' } };
+  const r = repeated(days, '2027-03-13', 7, { activity: 'Morning' }, 'weekday');
+  assert.deepEqual(r.changed, ['2027-03-15', '2027-03-17', '2027-03-19']);
+  assert.deepEqual(repeated(r.next, '2027-03-13', 7, { activity: 'Afternoon' }, 'weekend').changed, [
+    '2027-03-13',
+  ]);
+  assert.deepEqual(r.next[3], days[3]);
+  assert.equal(r.next[5].activity, 'Trip');
+});
+test('Sessions filter individually and overnight dates cross the Eastern DST boundary', () => {
+  const doc = programMonth(),
+    e = doc.events[0];
+  e.info.program.days = {
+    0: {
+      start: '22:00',
+      end: '04:00',
+      overnight: true,
+      activity: 'Vigil',
+      audience: 'All',
+      more: [
+        { activity: 'Cooking', audience: 'Atfal' },
+        { activity: 'Reading', audience: 'Nasirat' },
+        { private: true, activity: 'Private office', audience: 'All' },
+      ],
+    },
+    1: { activity: 'Competition', audience: 'Nasirat' },
+    2: { gap: true },
+    3: { audience: 'Atfal', activity: 'End' },
+  };
+  const atfal = publicList(doc, 'Atfal');
+  assert.equal(atfal.length, 3);
+  assert.match(atfal[0].when, /10:00 PM EST.*Mar 14.*4:00 AM EDT/);
+  assert.doesNotMatch(JSON.stringify(atfal), /Competition|Reading|Private office/);
+  assert.doesNotMatch(JSON.stringify(publicList(doc, 'Nasirat')), /Cooking|Private office/);
+  const text = calendarText(rangeEvents(doc, 'Atfal'), 'Evening');
+  assert.match(text, /DTSTART:20270314T030000Z/);
+  assert.match(text, /DTEND:20270314T080000Z/);
+});
+test('Highlights preserve exceptions, use active day numbers and support week-only keys', () => {
+  const doc = programMonth(),
+    e = doc.events[0];
+  e.startTime = '10:00';
+  Object.assign(e.info.program, {
+    layout: 'highlights',
+    numbering: 'active',
+    once: true,
+    days: { 1: { venue: 'Library' }, 2: { gap: true }, 3: { start: '11:00' } },
+  });
+  const rows = makeSchedule(doc, 'All');
+  assert.equal(rows['2027-03-16'][0].dayNumber, 3);
+  assert.equal(rows['2027-03-16'][0].activeTotal, 3);
+  assert.equal(showSession(rows['2027-03-14'][0]), true);
+  assert.equal(rows['2027-03-14'][0].printDetail, 'Library');
+  assert.match(rows['2027-03-16'][0].printDetail, /11:00 AM EDT/);
+  assert.deepEqual(Object.keys(makeSchedule({ ...doc, weekDays: ['2027-03-16'] })), ['2027-03-16']);
+});
+test('Pattern contrast considers the patterned region and protected text', () => {
+  const p = { color: '#eeeeee', pattern: 'dots', place: 'whole', strength: 45 };
+  assert.equal(contrast(p).ink, '#102039');
+  assert.ok(contrast({ ...p, clearance: 12 }).ratio > contrast(p).ratio);
+  assert.equal(contrast({ ...p, color: '#001233' }).ink, 'white');
+});
+test('Partial distribution preserves all unselected PDFs and audiences', () => {
+  const first = {
+    id: '1',
+    name: 'Jan1',
+    copies: ['Atfal', 'Nasirat'].map((filter) => ({ filter, settings: { format: 'pair' } })),
+  };
+  const prior = ledgerFor({ fileId: '1' }, [first]);
+  const next = { ...first, id: '2', name: 'Jan2' };
+  const changed = updateLedger(
+    prior,
+    next,
+    parts(next).filter((x) => x.key === 'Atfal|png'),
+    '2027-01-02',
+  );
+  assert.equal(changed['Atfal|png'].revision, 2);
+  assert.equal(changed['Atfal|png'].fileId, '2');
+  for (const key of ['Atfal|pdf', 'Nasirat|png', 'Nasirat|pdf']) assert.equal(changed[key].fileId, '1');
+});
+
+import { teamMarks } from '../app/static/js/features/team-marks.js';
+test('Buffalo matchups have two embedded logos and use the correct league', () => {
+  for (const [league, , , , , opponent] of games) {
+    const marks = teamMarks({ league, opponent });
+    assert.equal(marks.length, 2, league + ' ' + opponent);
+    assert.ok(marks.every((m) => m.src.startsWith('data:image/png;base64,iVBOR')));
+    assert.equal(marks[0].name, league === 'nhl' ? 'Sabres' : 'Bills');
+  }
+  const jets = (league) => teamMarks({ league, opponent: 'Jets' })[1].src;
+  assert.ok(jets('nfl') !== jets('nhl'));
+  assert.equal(teamMarks({ league: 'nfl', opponent: 'TBD' }).length, 1);
+});

@@ -1,4 +1,4 @@
-import {isRange,planDay,arrange} from './program.js';
+import {offsetOf,isRange,planDay,arrange} from './program.js';
 import { gamesFor } from './sports.js';
 import { visibleEventMap, mergeOccurrenceMaps } from './events.js';
 import { visibleUsaJamaatEventMap, usaJamaatSeriesLookup } from './usa-jamaat.js';
@@ -134,12 +134,15 @@ export function makeSchedule(doc, audience = 'All') {
       if (localBreak(e)) it.dayNumber = (parseIsoDate(day) - parseIsoDate('2027-02-08')) / 86400000 + 1;
       if(isRange(it.event)||it.event.info?.program?.single){
         if(it.event.info?.program?.days?.[offset]?.gap)return false;
-        planDay(it,offset,doc.community,clock);
+        planDay(it,offset,doc.community,clock,audience,audienceMatch);
+ if(localBreak(e))it.dayNumber=offsetOf('2027-02-08',day)+1;
+ if(it.scoped||audience!=='All')return it.sessions.length>0;
         if(doc.community&&it.event.info?.grouped&&!it.sessions.length)return false;
       }
       return audienceMatch(e, audience);
     });
   }
+  if(doc.weekDays)for(const d of Object.keys(map))if(!doc.weekDays.includes(d))delete map[d];
   arrange(map,doc,audience);
   return map;
 }

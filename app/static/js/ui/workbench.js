@@ -1,3 +1,4 @@
+import {bindSelection} from './selection.js';
 import { el, esc, panel, close } from './planner.js';
 import { shortDate, shift } from '../features/schedule.js';
 import { offsetOf, programFor } from '../features/program.js';
@@ -303,7 +304,7 @@ export function bindWorkbench(state, api) {
   createRange(el('calendarBody'), api);
   const refreshDraft = drafts(state, api);
   corrections(state, api);
-  bindStyles(state, api, selected);
+  bindStyles(state, api, selected);bindSelection(state,api,selected);
   api.combine = (items) => group(state, api, items);
   api.quickEdit = (it) => quick(it, api);
   api.ungroup = (it) => {
@@ -370,11 +371,14 @@ export function bindWorkbench(state, api) {
   api.workRefresh = () => {
     refreshDraft();
     api.revisionRefresh();
-    api.styleRefresh?.();
+    api.styleRefresh?.();api.selectionRefresh?.();
   };
   const commands = () => {
     const it = selected();
     const entries = [
+ ['Two months · Drag between months','Toolbar → Two months',()=>el('twoMonths').click()],
+ ['Restore one field · Edit history','Toolbar → Edits',()=>el('timeline13').click()],
+ ...(it?[['Select similar events','Right-click → Select similar',()=>api.similar(it)]]:[]),
       ['Styles · Colors, stripes, dots and rules', 'Toolbar → Styles', () => api.styles(it)],
       ['Order banners and parallel headings', 'Styles → Banners', () => api.styles(it, 'bands')],
       [

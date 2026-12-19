@@ -1,3 +1,5 @@
+import { sessionIssue } from '../features/program-tools.js';
+import { gridOptions, openSessions } from './program-grid.js';
 import { currentMonths } from '../storage/indexeddb.js';
 import { extraInputs, fillRows, mapping, remap, schedules } from './session-tools.js';
 import { el, esc, panel, close } from './planner.js';
@@ -14,11 +16,12 @@ import {
   patterns,
 } from '../features/program.js';
 
-const names = ['One banner', 'Daily schedule', 'Numbered key'];
+const names = ['One banner', 'Daily schedule', 'Numbered key', 'Highlights'];
 const notes = [
   'One title across the dates. Only cancellations appear below the banner.',
   'Print each day’s time, activity and venue below the shared title.',
   'Keep the grid compact. Match the number to a schedule below the calendar.',
+  'Print opening, closing, highlighted sessions and exceptions. Routine dates keep the banner.',
 ];
 const dateLabel = (d) =>
   new Date(d + 'T12:00Z').toLocaleDateString('en-US', {
@@ -87,8 +90,8 @@ function picker(root, event, focus, inline = false) {
     const theme = themes.find((t) => t[0] === data.theme);
     root.innerHTML = `<div class="programPanel">
     <div class="programLine"><b>Multi-day layout</b><span>${count} days</span></div>
-    <div class="layoutChoices">${layouts.map((k, i) => `<button type="button" data-layout="${k}" aria-pressed="${i === index}"><i class="bi bi-${['calendar-range', 'calendar-week', 'list-ol'][i]}"></i>${names[i]}</button>`).join('')}</div>
-    <p>${notes[index]}</p>
+    <div class="layoutChoices">${layouts.map((k, i) => `<button type="button" data-layout="${k}" aria-pressed="${i === index}"><i class="bi bi-${['calendar-range', 'calendar-week', 'list-ol', 'stars'][i]}"></i>${names[i]}</button>`).join('')}</div>
+    <p>${notes[index]}</p>${gridOptions(data)}
     <label class="programLine">Timing<select class="timingMode"><option value="daily">Daily hours</option><option value="continuous" ${data.timing === 'continuous' ? 'selected' : ''}>Continuous · arrival to departure</option></select></label>
     ${data.timing === 'continuous' ? '<p>Enter arrival and departure in the main time fields. Use Daily schedule or Numbered key to print times.</p>' : ''}
     <div class="programLine"><b>Color &amp; pattern</b><span>${theme[1]}</span></div>
@@ -107,10 +110,45 @@ function picker(root, event, focus, inline = false) {
       ${d.more?.length ? check('sessionCancelled', 'Cancel first session') : ''}<div class="sessionInputs">${field(i, 'activity', 'Activity', d.activity ?? labels[i + base] ?? '', 'maxlength="120"')}${field(i, 'venue', 'Venue', d.venue, 'maxlength="150"')}
        <label>Start ${field(i, 'start', 'Start', d.start, 'type="time"')}</label><label>End ${field(i, 'end', 'End', d.end, 'type="time"')}</label></div>${extraInputs(d, i, field)}</div>`;
     }).join('')}</div></details></div>`;
+    if (inline) {
+      const follows = document.createElement('div');
+      follows.className = 'venueDefaults13';
+      q('.openGrid13').after(follows);
+      summary();
+    }
     sample();
-    q('details').ontoggle = (e) => {
+    q('.programDetails').ontoggle = (e) => {
       expanded = e.currentTarget.open;
     };
+  }
+  function summary() {
+    const follows = q('.venueDefaults13');
+    if (!follows || root.hidden || !inline) return;
+    const venue = el('location').value.trim(),
+      n = offsetOf(first, last) + 1;
+    const main = [],
+      overrides = [];
+    for (let i = 0; i < n; i++) {
+      const d = days[i + base] || {};
+      if (d.gap) continue;
+      for (const s of [d, ...(d.more || [])]) {
+        const label = [shortDate(shift(first, i)), s.activity].filter(Boolean).join(' · ');
+        if (s.venue) overrides.push(label + ' — ' + s.venue);
+        else main.push(label);
+      }
+    }
+    follows.innerHTML =
+      '<details><summary>' +
+      main.length +
+      ' follow ' +
+      esc(venue || 'the main venue') +
+      ' · ' +
+      overrides.length +
+      ' exceptions</summary><p>' +
+      esc(main.join(', ') || 'No defaults') +
+      '</p><p>' +
+      esc(overrides.join(', ')) +
+      '</p></details>';
   }
   function sample() {
     const b = q('.programSample b');
@@ -127,6 +165,19 @@ function picker(root, event, focus, inline = false) {
     const b = e.target.closest('button');
     if (!b || !root.contains(b)) return;
     const { layout, theme, page: step } = b.dataset;
+    if (b.matches('.openGrid13')) {
+      const live = { ...event, startDate: first, endDate: last };
+      if (inline) for (const k of ['title', 'location', 'startTime', 'endTime']) live[k] = el(k).value;
+      return openSessions(live, schedules(days, labels), (next) => {
+        days = next;
+        labels = {};
+        touched = true;
+        expanded = true;
+        if (data.layout === 'banner') data.layout = 'daily';
+        render();
+        root.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    }
     if (layout) {
       data.layout = layout;
       expanded = layout !== 'banner';
@@ -166,6 +217,11 @@ function picker(root, event, focus, inline = false) {
     if (step) q('.programDetails').scrollIntoView({ block: 'nearest' });
   };
   root.oninput = ({ target: t }) => {
+    if (t.dataset.choice) {
+      data[t.dataset.choice] = t.type === 'checkbox' ? t.checked : t.value;
+      touched = true;
+      return;
+    }
     if (t.matches('.timingMode')) {
       data.timing = t.value;
       touched = true;
@@ -217,15 +273,17 @@ function picker(root, event, focus, inline = false) {
       if (
         !d.gap &&
         !d.cancelled &&
-        [d, ...(d.more || [])].some(
-          (x) => !x.cancelled && x.end && (!(x.start || startTime) || x.end <= (x.start || startTime)),
-        )
+        [d, ...(d.more || [])].some((x) => !x.cancelled && sessionIssue(x, startTime))
       ) {
         expanded = true;
         page = Math.floor(+i / 5);
         render();
         q('[data-offset="' + i + '"][data-prop="end"]')?.focus();
-        return { error: dateLabel(shift(first, +i)) + ' needs a start time and a later end time.' };
+        return {
+          error:
+            dateLabel(shift(first, +i)) +
+            ' needs valid hours. For an overnight session use Ends next day in All sessions.',
+        };
       }
     }
     if (Object.values(rows).filter((d) => d.gap).length === n + 1)
@@ -234,7 +292,7 @@ function picker(root, event, focus, inline = false) {
     return { program, labels: sliceItems(labels, base, base + n) };
   }
   render();
-  return { dates, read, sample, draft: () => ({ program: { ...data, days }, labels, anchor }) };
+  return { dates, read, sample, summary, draft: () => ({ program: { ...data, days }, labels, anchor }) };
 }
 
 export function bindPrograms(state, api) {
@@ -259,6 +317,8 @@ export function bindPrograms(state, api) {
     if (e.target.matches('#startDate,#endDate,#startTime,#weekdayCheckboxes input')) sync();
   });
   el('clearRecurringWeekdays').addEventListener('click', () => queueMicrotask(sync));
+  el('location').addEventListener('input', () => active?.summary());
+  el('programEdit').addEventListener('change', () => active?.summary());
   el('title').addEventListener('input', () => active?.sample());
   api.readProgram = () => (el('programEdit').hidden ? {} : active.read(el('startTime').value));
   const commit = (it, program, msg) => {

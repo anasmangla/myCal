@@ -120,7 +120,7 @@ function datePicker(state, api, it, scope, duplicate) {
 export function bindEditing(state, api) {
   const dateMenu = el('dateContextMenu'),
     menu = el('eventContextMenu');
-  let copied, returnTo;
+  let copied, returnTo;api.pasted=()=>copied;
   const dismiss = () => [dateMenu, menu].forEach((m) => m.classList.add('d-none'));
   const place = (m, x, y) => {
     dismiss();
@@ -161,7 +161,7 @@ export function bindEditing(state, api) {
   api.run = (action, it, dropDate) => {
     dismiss();
     close();
-    if(action==='inline')return api.quickEdit(it);if(action==='paint')return api.paint(it);if(action==='style')return api.styles(it);if(action==='ungroup')return api.ungroup(it);if(action==='template')return api.template(it.event);
+    if(action==='similar')return api.similar(it);if(action==='inline')return api.quickEdit(it);if(action==='paint')return api.paint(it);if(action==='style')return api.styles(it);if(action==='ungroup')return api.ungroup(it);if(action==='template')return api.template(it.event);
     if(action==='cancel')return api.cancelEvent(it);
     if(action==='program')return api.programDialog(it);
     if(action==='cancelDay')return api.cancelDay(it);
@@ -252,7 +252,7 @@ export function bindEditing(state, api) {
     menu.innerHTML = `<div class="menuTitle"><strong>${esc(it.event.title)}</strong><small>${shortDate(it.occurrenceDate)} · ${esc(it.when)}</small></div>
       ${item('edit', 'pencil-square', 'Edit event · E')}
       ${item('inline','input-cursor-text','Quick edit · F2')}
-      ${item('style','palette2','Event style…')}${item('paint','brush','Copy style · Paintbrush')}
+      ${item('similar','ui-checks','Select similar…')}${item('style','palette2','Event style…')}${item('paint','brush','Copy style · Paintbrush')}
       ${it.event.info?.grouped?item('ungroup','collection','Ungroup · Restore originals'):''}
       ${it.program?item('program','palette','Multi-day layout &amp; days'):''}
       ${it.program&&!it.event.info?.cancelled?item('cancelDay','calendar-minus',(it.session.dayOff?'Reinstate ':'Cancel ')+shortDate(it.occurrenceDate)+' only'):''}

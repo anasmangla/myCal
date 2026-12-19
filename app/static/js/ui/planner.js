@@ -1,3 +1,4 @@
+import {matchup} from '../features/team-marks.js';
 import {swatch} from './swatch.js';
 import {drawBands} from './program-view.js';
 import {enableEventDrag} from './drag.js';
@@ -46,7 +47,7 @@ export function decorate(chip, it, bar = '') {
   chip.classList.add(tone(it));
   chip.dataset.key = it.occurrenceKey;
   chip.title = [it.event.title, it.when, it.location, it.notes].filter(Boolean).join('\n');
-  chip.innerHTML = warnings(it) + esc([symbol(it.kind), bar || it.gridText || it.displayText].filter(Boolean).join(' '))+
+  chip.innerHTML = warnings(it) + esc([it.marker,symbol(it.kind), bar || it.gridText || it.displayText].filter(Boolean).join(' '))+
    (it.urdu?'<span lang="ur" dir="rtl" class="urdu">'+esc(it.urdu)+'</span>':'');
   if(!bar&&it.seriesSpanDays>1&&it.event.recurrenceType!=='weekly'){
     const start=it.event.startDate,end=it.event.endDate;
@@ -58,6 +59,11 @@ export function decorate(chip, it, bar = '') {
     }
   }
   if(it.cancelled)chip.classList.add('cancelled');
+  if(it.event.league){
+   const time=esc(it.when);
+   const label=[it.marker,it.short||it.event.title].filter(Boolean).join(' ');
+   chip.innerHTML=warnings(it)+matchup(it.event)+'<span class="matchTime">'+time+'</span><br>'+esc(label)+(it.urdu?'<span lang="ur" dir="rtl" class="urdu">'+esc(it.urdu)+'</span>':'');
+  }
   if (it.event.league) chip.title = it.event.category + ' · ' + it.when + ' · ' + it.location;
   if (!bar && it.when === 'Time to be announced' && it.event.startDate === it.event.endDate)
     chip.innerHTML += ' <span class="tba">· Time TBA</span>';
@@ -71,7 +77,7 @@ export const isBar=it=>!!it.program;
 function entry(it) {
   const name = it.session?.title || it.event.title;
   const place = it.location && !it.location.includes('Federal Holiday') ? ' · ' + it.location : '';
-  return `<button class="entry ${tone(it)}"><strong>${warnings(it)}${symbol(it.kind)} ${esc(name)}</strong><small>${esc(it.when + place)}${it.seriesSpanDays > 1 ? ' · Day ' + it.dayNumber : ''}</small></button>`;
+  return `<button class="entry ${tone(it)}"><strong>${matchup(it.event)}${warnings(it)}${symbol(it.kind)} ${esc(name)}</strong><small>${esc(it.when + place)}${it.seriesSpanDays > 1 ? ' · Day ' + it.dayNumber : ''}</small></button>`;
 }
 export function dayInfo(state, date, api) {
   const entries = state.rows[date] || [];

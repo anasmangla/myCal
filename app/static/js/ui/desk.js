@@ -97,7 +97,7 @@ export function bindDesk(state, api) {
         .filter((i) => keys.has(i.seriesKey))
         .map((i) => i.occurrenceKey),
     );
-    grid
+    grid.parentElement
       .querySelectorAll('[data-key]')
       .forEach((n) => n.classList.toggle('picked', occurrences.has(n.dataset.key)));
     if (quick && el('quickLine') && bar.dataset.day === quick) return;
@@ -170,9 +170,9 @@ export function bindDesk(state, api) {
       parse();
       q.focus();
     }
-    if (api.checkActive?.()) api.renderChecks();
+    api.refineSelection?.(bar,list,quick);if (api.checkActive?.()) api.renderChecks();
   }
-  api.updateDesk = update;
+  grid.addEventListener('select-strip',({detail})=>{quick=null;if(selected.has(detail))selected.delete(detail);else selected.add(detail);update()});api.selection13=selection;api.chooseEvents=items=>{quick=null;selected.clear();items.forEach(it=>selected.add(it.seriesKey));update()};api.updateDesk = update;
   api.exitDesk = () => {
     api.leaveChecks?.();
     quick = null;

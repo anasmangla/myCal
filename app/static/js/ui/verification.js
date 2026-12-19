@@ -1,3 +1,4 @@
+import {showSession} from '../features/program-tools.js';
 import { fitBands } from './program-view.js';
 import { makeSchedule, shortDate } from '../features/schedule.js';
 
@@ -42,7 +43,7 @@ export function inventory(sheet) {
   const visible = (n) => n.offsetWidth && n.offsetHeight;
   const get = (sel) => [...sheet.querySelectorAll(sel)].filter(visible);
   return {
-    bands: get('.programBand').map((n) => ({
+    bands: get('.programBand,.observance13').map((n) => ({
       ...n.dataset,
       h: n.offsetHeight,
       cancelled: !!n.querySelector('.cancelTag'),
@@ -86,7 +87,7 @@ export function verify(copy, filter, result) {
       issues.add((it.program ? 'Missing banner · ' : 'Missing entry · ') + label);
     if (ref && (!record || bar?.number !== '#' + ref)) issues.add('Check #' + ref + ' · ' + it.event.title);
     if (
-      it.program?.layout === 'daily' &&
+      it.program && showSession(it) &&
       it.detail &&
       !it.session.hidden &&
       !it.event.info?.cancelled &&

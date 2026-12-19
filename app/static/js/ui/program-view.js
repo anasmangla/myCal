@@ -1,3 +1,5 @@
+import { showSession } from '../features/program-tools.js';
+import { drawStrips } from './observance.js';
 import { nearby } from './edges.js';
 import { swatch, styleOf } from './swatch.js';
 import { themes, packWeek, offsetOf } from '../features/program.js';
@@ -24,19 +26,19 @@ function rangeText(a, b) {
   return shortDate(a) + '–' + (a.slice(0, 7) === b.slice(0, 7) ? Number(b.slice(-2)) : shortDate(b));
 }
 export function hasSession(it) {
-  if (!it.session || it.session.hidden || it.event.info?.cancelled) return false;
-  return (
-    it.session.dayOff ||
-    it.sessions?.some((s) => s.cancelled) ||
-    (it.program.layout === 'daily' && (it.detail || it.session.private))
-  );
+  return showSession(it);
 }
 export function dailyChip(node, it) {
   const s = it.session;
   colors(node, it);
   node.classList.add('programDay');
   node.dataset.key = it.occurrenceKey;
+  if (it.marker && !(it.sessions?.length > 1)) node.append(it.marker + ' ');
   node.title = [it.event.title, it.when, s.activity, s.location].filter(Boolean).join('\n');
+  if (it.printDetail != null && !s.dayOff && !it.cancelled) {
+    node.append(tag('span', 'sessionPiece', it.printDetail));
+    return;
+  }
   if (it.sessions?.length > 1 && !s.dayOff) {
     for (const x of it.sessions)
       node.append(
@@ -46,6 +48,7 @@ export function dailyChip(node, it) {
           [
             x.private || it.event.visibility === 'private' ? 'Private' : '',
             x.cancelled ? 'Cancelled' : '',
+            x.marker,
             x.detail,
           ]
             .filter(Boolean)
@@ -81,8 +84,14 @@ function drawKey(body, rows, open, context) {
       const p = styleOf(x);
       paints.set(JSON.stringify(p), p);
     }
-  if (!entries.size && !paints.size) return;
+  const symbols = new Map();
+  for (const it of Object.values(rows).flat())
+    for (const x of [it, ...(it.sessions || [])])
+      if (x.marker && x.location) symbols.set(x.location, x.marker);
+  if (!entries.size && !paints.size && !symbols.size) return;
   const key = tag('div', 'programKey');
+  if (symbols.size)
+    key.append(tag('div', 'venueLegend', [...symbols].map(([v, m]) => m + ' ' + v).join('   ·   ')));
   if (paints.size) {
     const legend = tag('div', 'styleLegend');
     for (const p of paints.values()) {
@@ -99,6 +108,7 @@ function drawKey(body, rows, open, context) {
     colors(row, first);
     row.dataset.ref = num;
     const title = tag('button', 'keyTitle', (e.info?.cancelled ? 'Cancelled · ' : '') + e.title);
+    if (first.usual) title.append(' · ' + first.usual + ' unless noted');
     title.prepend(tag('b', 'keyNumber', num));
     const bind = (n, it) => {
       n.type = 'button';
@@ -115,7 +125,13 @@ function drawKey(body, rows, open, context) {
     const groups = [];
     for (const it of items) {
       if (it.session.hidden) continue;
-      const value = [it.session.private ? 'Private' : '', it.cancelled ? 'Cancelled' : it.detail || it.when]
+      const value = [
+        it.marker,
+        it.session.private ? 'Private' : '',
+        it.cancelled
+          ? 'Cancelled'
+          : (it.printDetail ?? it.detail) || (it.usual ? 'Regular schedule' : it.when),
+      ]
         .filter(Boolean)
         .join(' · ');
       const prev = groups.at(-1);
@@ -209,12 +225,14 @@ function handle(button, it, side) {
 }
 export function drawBands(body, weekDates, rows, open, context, drop, decorate, editable) {
   const runs = [];
+  const printed = new Set();
+  drawStrips(body, rows, open, context, colors, decorate, weekDates);
   for (const [i, days] of weekDates.entries()) {
     for (let j = 0; j < 7; j++) body.children[i * 7 + j].style.gridArea = `${i + 1} / ${j + 1}`;
     const list = [];
     for (const [col, day] of days.entries())
       for (const item of rows[day] || []) {
-        if (!item.program) continue;
+        if (!item.program || item.program.strip) continue;
         const same = (n) => rows[days[n]]?.find((it) => it.seriesKey === item.seriesKey);
         if (same(col - 1)) continue;
         let last = col;
@@ -236,18 +254,42 @@ export function drawBands(body, weekDates, rows, open, context, drop, decorate, 
       right = end > days[last] && !breaks?.[offsetOf(start, days[last]) + 1]?.gap,
       name =
         (item.parallel && !headings.has(i + '|' + item.parallel) ? item.parallel + ' / ' : '') +
-        (item.compact ? '' : item.short || labelFor(item.event));
+        (item.compact
+          ? ''
+          : (printed.has(item.seriesKey) && item.program.continuation) ||
+            (item.program.continuation ? labelFor(item.event) : item.short || labelFor(item.event)));
+    const firstSeen = !printed.has(item.seriesKey);
+    printed.add(item.seriesKey);
     if (item.parallel) headings.add(i + '|' + item.parallel);
     const where = rangeText(start, end);
     const busy = col === last && rows[days[col]].filter((it) => it.program).length >= 3;
     const dates =
-      localBreak(item.event) || busy
+      localBreak(item.event) || busy || (item.program.numbering === 'none' && col === last)
         ? ''
-        : col === last
-          ? ' · Day ' + item.dayNumber + ' of ' + (offsetOf(start, end) + 1)
-          : ' · ' + where;
+        : item.program.numbering === 'active' && (item.activeTotal <= 0||item.dayNumber<1)
+          ? ''
+          : col === last
+            ? ' · Day ' + item.dayNumber + ' of ' + item.activeTotal
+            : item.program.numbering === 'active'
+              ? ' · Days ' +
+                item.dayNumber +
+                '–' +
+                (rows[days[last]]?.find((x) => x.seriesKey === item.seriesKey)?.dayNumber || item.dayNumber) +
+                ' of ' +
+                item.activeTotal
+              : ' · ' + where;
     const number = item.keyNumber ? '#' + item.keyNumber + '  ' : '';
-    const bar = (left ? '← ' : '') + name + (item.compact ? '' : dates) + (right ? ' →' : '');
+    const fromBreak = start < days[col] && !left,
+      toBreak = end > days[last] && !right;
+    const usual = firstSeen && item.usual && !item.keyNumber ? ' · ' + item.usual + ' unless noted' : '';
+    const bar =
+      (left ? '← ' : fromBreak ? '┃ ' : '') +
+      name +
+      (item.compact ? '' : dates) +
+      usual +
+      (right ? ' →' : toBreak ? ' ┃' : '');
+    if (fromBreak) btn.classList.add('afterBreak');
+    if (toBreak) btn.classList.add('beforeBreak');
     decorate(btn, { ...item, session: null, cancelled: !!item.event.info?.cancelled }, bar);
     btn.style.removeProperty('background-color');
     colors(btn, item);
@@ -289,8 +331,8 @@ export function drawBands(body, weekDates, rows, open, context, drop, decorate, 
       context?.(atPoint(ev), ev.clientX, ev.clientY);
     };
     if (drop && editable) {
-      if (!left) handle(btn, item, 'start');
-      if (!right) handle(btn, same(last), 'end');
+      if (!left && !fromBreak) handle(btn, item, 'start');
+      if (!right && !toBreak) handle(btn, same(last), 'end');
     }
     body.append(btn);
   }

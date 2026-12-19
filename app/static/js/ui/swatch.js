@@ -19,10 +19,39 @@ export const rgb = (c) =>
     .slice(1)
     .match(/../g)
     .map((x) => parseInt(x, 16));
+const lum = (c) =>
+  c.reduce((y, v, i) => {
+    const f = v / 255;
+    return y + [0.2126, 0.7152, 0.0722][i] * (f <= 0.04045 ? f / 12.92 : ((f + 0.055) / 1.055) ** 2.4);
+  }, 0);
+export function contrast(p) {
+  const base = rgb(p.color),
+    alpha =
+      p.pattern === 'solid' || p.place !== 'whole' || +p.clearance
+        ? 0
+        : Math.min(0.65, Math.max(0.05, +p.strength / 100 || 0.18));
+  return ['white', '#102039']
+    .map((ink) => {
+      const pen = ink === 'white' ? [255, 255, 255] : rgb(ink),
+        l = lum(pen) + 0.05;
+      const ratio = Math.min(
+        ...[0, alpha].map((a) => {
+          const v = lum(base.map((n, i) => n * (1 - a) + pen[i] * a)) + 0.05;
+          return Math.max(v / l, l / v);
+        }),
+      );
+      return { ink, ratio };
+    })
+    .sort((a, b) => b.ratio - a.ratio)[0];
+}
 export function swatch(n, p, tint = false) {
+  const clearance = Math.max(0, Math.min(28, +p.clearance || 0));
+  if (clearance && p.pattern !== 'solid') p = { ...p, place: 'left' };
+  n.dataset.motif = p.pattern;
+
   const [r, g, b] = rgb(p.color),
     c = `rgb(${r},${g},${b})`;
-  const ink = 0.299 * r + 0.587 * g + 0.114 * b > 150 ? '#102039' : 'white';
+  const { ink, ratio } = contrast(p);
   const pattern = patterns.indexOf(p.pattern),
     size = Math.max(4, Math.min(28, +p.size || 12)),
     alpha = Math.min(0.65, Math.max(0.05, +p.strength / 100 || 0.18));
@@ -45,11 +74,18 @@ export function swatch(n, p, tint = false) {
   n.classList.add('styledItem');
   n.style.setProperty('background-color', c, 'important');
   n.style.setProperty('color', ink, 'important');
+  n.style.removeProperty('padding-left');
+  n.style.backgroundImage = 'none';
   const tab = p.place === 'left' || p.place === 'top';
   const target = tab ? document.createElement('i') : n;
   target.style.backgroundImage = image;
   if (tab && shape) {
     target.className = 'motifTab ' + p.place;
+    if (clearance) {
+      target.style.setProperty('width', clearance + 'px', 'important');
+      n.style.setProperty('padding-left', clearance + 4 + 'px', 'important');
+    }
     n.prepend(target);
   }
+  return ratio;
 }

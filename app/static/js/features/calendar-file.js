@@ -53,13 +53,13 @@ export function rangeEvents(doc, audience, daily = false) {
         prior.endDate = day;
         continue;
       }
-      const row = { ...e, title:(it.cancelled?'Cancelled · ':'')+e.title, startDate: day, endDate: day, id: e.id + '-' + day+(it.sessionId?'-s'+it.sessionId:'') };
+      const row = { ...e, title:(it.cancelled?'Cancelled · ':'')+e.title, startDate: day, endDate: it.session?.overnight?shift(day,1):day, id: e.id + '-' + day+(it.sessionId?'-s'+it.sessionId:'') };
       if(it.continuous&&!daily&&!it.sessionId&&it.event.startTime&&it.event.endTime&&it.event.startDate.startsWith(doc.month)&&it.event.endDate.startsWith(doc.month)&&!Object.keys(it.event.info.program.days||{}).length){
          if(day!==it.event.startDate)continue;
          Object.assign(row,{title:(it.cancelled?'Cancelled · ':'')+it.event.title,endDate:it.event.endDate,endTime:it.event.endTime});
       }
       if (daily && it.seriesSpanDays > 1&&!it.session?.hidden)
-        row.title = (it.cancelled?'Cancelled · ':'')+(e.labels?.[it.dayNumber - 1] || `Day ${it.dayNumber} · ${e.title}`);
+        row.title = (it.cancelled?'Cancelled · ':'')+(it.program?.numbering==='none'||it.dayNumber<1?e.title:e.labels?.[it.dayNumber - 1] || `Day ${it.dayNumber} · ${e.title}`);
       if (it.review) row.notes = 'Review overlap with ' + it.review + '\n' + (row.notes || '');
       rows.push(row);
       tail.set(it.seriesKey, row);
@@ -81,7 +81,7 @@ export function calendarText(events, name, version = new Date()) {
   ];
   for (const e of events) {
     const label = badge(e);
-    const when = clock(e);
+    const when = e.overnight&&e.when?e.when:clock(e);
     const description = [
       label,
       when,

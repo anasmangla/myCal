@@ -1,3 +1,4 @@
+import { allowedSession, overnightClock, numberDay, detailsFor } from './program-tools.js';
 // Day numbers are offsets from the first date. A move keeps the offsets, a trim keeps the dates.
 export const themes = [
   ['lagoon', 'Lagoon', '#006858', '#e4f5ee', 'solid'],
@@ -8,7 +9,7 @@ export const themes = [
   ['slate', 'Slate', '#354557', '#eef1f6', 'solid'],
 ];
 export const patterns = ['solid', 'stripes', 'dots', 'double'];
-export const layouts = ['banner', 'daily', 'key'];
+export const layouts = ['banner', 'daily', 'key', 'highlights'];
 export const isRange = (e) => !!(e?.startDate && e.endDate > e.startDate && e.recurrenceType !== 'weekly');
 export const offsetOf = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
 export function programFor(e) {
@@ -16,6 +17,10 @@ export function programFor(e) {
   const theme = themes.find((t) => t[0] === p.theme) || themes[e.source === 'usa-jamaat' ? 1 : 0];
   return {
     single: p.single === true,
+    numbering: p.numbering || 'calendar',
+    once: !!p.once,
+    continuation: p.continuation || '',
+    strip: !!p.strip,
     layout: layouts.includes(p.layout)
       ? p.layout
       : e.startTime || Object.keys(e.labels || {}).length
@@ -70,7 +75,7 @@ export function singleDay(e, date) {
     { program, ...info } = e.info || {};
   const detail = program?.days?.[offsetOf(e.startDate, date)];
   if (!detail) return { ...e, info };
-  if (detail.more?.length)
+  if (detail.more?.length || detail.overnight || detail.audience || detail.sessionCancelled)
     return {
       ...e,
       info: { ...info, program: { ...program, layout: 'daily', single: true, days: { 0: detail } } },
@@ -86,11 +91,21 @@ export function singleDay(e, date) {
     visibility: s.private ? 'private' : e.visibility,
   };
 }
-export function planDay(it, offset, community, clock) {
+export function planDay(it, offset, community, clock, filter = 'All', match = () => true) {
   const e = it.event,
     p = programFor(e),
     d = p.days[offset] || {};
-  it.program = { layout: p.layout, theme: p.theme, pattern: p.pattern };
+  it.program = {
+    layout: p.layout,
+    theme: p.theme,
+    pattern: p.pattern,
+    strip: p.strip,
+    numbering: p.numbering,
+    continuation: p.continuation,
+  };
+  const { num, count } = numberDay(e, offset, p.numbering, filter, match, community);
+  it.dayNumber = num;
+  it.activeTotal = count;
   const continuous = p.timing === 'continuous' && e.endDate > e.startDate;
   const pieces = [d, ...(d.more || [])]
     .map((row, i) => {
@@ -114,11 +129,16 @@ export function planDay(it, offset, community, clock) {
       s.cancelled = !!(s.cancelled || row.sessionCancelled || d.cancelled);
       s.dayOff = !!d.cancelled;
       s.ordinal = i;
+      s.overnight = !!row.overnight;
+      s.special = !!row.special;
+      s.audience = row.audience || e.audience;
+      s.included = allowedSession(row, e, filter, match);
       s.when = clock({ ...e, ...s, timePending: continuous ? false : e.timePending }, it.occurrenceDate);
+      if (s.overnight && s.startTime && s.endTime) s.when = overnightClock(it.occurrenceDate, s, clock);
       s.detail = [s.startTime ? s.when : '', s.activity, s.location].filter(Boolean).join(' · ') || s.when;
       return s;
     })
-    .filter((s) => !s.hidden);
+    .filter((s) => !s.hidden && s.included);
   const main = pieces[0] || sessionFor(e, offset, true);
   it.session = main;
   it.sessions = pieces;
@@ -143,6 +163,13 @@ export function planDay(it, offset, community, clock) {
     .join(' / ');
   it.displayText = [e.title, it.detail].filter(Boolean).join(' · ');
   it.gridText = it.short || it.displayText;
+  detailsFor(it, p);
+  if (it.summaryHours) {
+    const hours=e.startTime?clock(e,it.occurrenceDate):'';
+    const spansChange=hours&&clock(e,e.startDate)!==clock(e,e.endDate);
+    it.usual = [spansChange?hours.replace(/ (EST|EDT)$/, ' Eastern'):hours, e.location].filter(Boolean).join(' · ');
+  }
+  it.scoped = [d, ...(d.more || [])].some((r) => r.audience);
 }
 export function expandDay(it) {
   if (!it.sessions?.length) return [it];
@@ -203,6 +230,11 @@ export function arrange(rows, doc, filter) {
       pr = info.program;
     const rule = prefs.styleRules?.[typeOf(it)];
     it.paint = info.paint || (!(pr?.styled ?? !!pr?.theme) && !it.event.color && rule) || null;
+    if (it.paint?.link && prefs.linkedStyles?.[it.paint.link])
+      it.paint = { ...prefs.linkedStyles[it.paint.link], link: it.paint.link };
+    const mark = (v) => (/^[■●◆▲★⬟◈✚]$/u.test(prefs.symbols?.[v]) ? prefs.symbols[v] : '');
+    it.marker = mark(it.location);
+    for (const s of it.sessions || []) s.marker = mark(s.location);
     if (it.program) {
       const i = order.indexOf(id);
       if (i >= 0) it.rank = i;

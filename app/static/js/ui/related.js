@@ -103,7 +103,8 @@ export async function related(state, api, opts, proof, windowFor, canvasOf) {
         const image = await canvasOf(resized.blob);
         image.style.cssText = 'width:100%;max-height:65vh;object-fit:contain';
         page.replaceChildren(image);
-        item.full = result.blob;
+        const pdfPage=o.lowInk?await captureSheet(api.snapshot(copy,filter),3,o.gray,{...o,inkPage:true}):result;
+        item.full = pdfPage.blob;item.links=pdfPage.links;
         item.png = resized.blob;
         item.snap = await releaseSnapshot(
           copy,
@@ -138,7 +139,7 @@ export async function related(state, api, opts, proof, windowFor, canvasOf) {
             month = doc.month;
           const name =
             'Buffalo-' + month + '-r' + String((doc.settings.shared?.number || 0) + 1).padStart(2, '0');
-          const pdf = await pdfFromImage(full, o.paper);
+          const pdf = await pdfFromImage(full, o.paper,item.links);
           await verifyFile(pdf, 'pdf', full);
           await verifyFile(png, 'png', png);
           const prefix = name + '-' + (i + 1) + '-' + item.filter.replace(/[^a-zA-Z0-9]+/g, '-');

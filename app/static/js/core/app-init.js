@@ -1252,7 +1252,7 @@ async function go(key){
 
 function snapshot(doc,filter=appState.filter){
   const body=el('calendarBody'),original=Array.from(body.childNodes);
-  const key=body.parentElement.querySelector('.programKey');key?.remove();
+  const strips=body.parentElement.querySelector('.stripList13');strips?.remove();const key=body.parentElement.querySelector('.programKey');key?.remove();
   const style=body.style.cssText, header=el('weekdayHeader').style.cssText;
   const wrapper=el('sheetPreviewWrapper'),hidden=wrapper.hidden;
   const warning=el('calendarFitWarning'),message=warning.textContent;
@@ -1275,7 +1275,7 @@ function snapshot(doc,filter=appState.filter){
     return sheet;
   }finally{
     el('calendarSheet').classList.remove('sizing');
-    body.parentElement.querySelector('.programKey')?.remove();if(key)body.after(key);
+    body.parentElement.querySelector('.stripList13')?.remove();if(strips)el('weekdayHeader').before(strips);body.parentElement.querySelector('.programKey')?.remove();if(key)body.after(key);
     wrapper.hidden=hidden;body.replaceChildren(...original);body.style.cssText=style;
     el('weekdayHeader').style.cssText=header;
     setCalendarFitWarning(message);

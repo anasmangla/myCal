@@ -1,3 +1,4 @@
+import { bindPress, chooseBreak, weeklyFiles } from './press.js';
 import { outputTools } from './output-tools.js';
 import { verify, scaled, verifyFile } from './verification.js';
 import { el, esc, panel, close } from './planner.js';
@@ -62,8 +63,11 @@ export function bindExport(state, api) {
        <div id="previousWarning" hidden></div>
        <div class="presetLine"><select id="presetPick" aria-label="Export preset"><option value="">Choose a preset…</option>${presets.map((p, i) => option(i, p.name)).join('')}</select>${control('savePreset', 'Save', 'bookmark-plus')}</div>
        <label>Audience<select id="proofAudience">${audiences.map((a) => option(a.key, a.name, opts.filter)).join('')}</select></label>
-       <div class="proofChecks">${check('copyNhl', 'Sabres', opts.leagues.includes('nhl'))}${check('copyNfl', 'Bills', opts.leagues.includes('nfl'))}${check('bilingual', 'English + Urdu', opts.bilingual)}${check('mono', 'Grayscale', opts.gray)}${check('copyImages', 'Public images', opts.images)}</div>
+       <div class="proofChecks">${check('copyNhl', 'Sabres', opts.leagues.includes('nhl'))}${check('copyNfl', 'Bills', opts.leagues.includes('nfl'))}${check('gameMarks13', 'Team logos', opts.gameMarks !== false)}${check('bilingual', 'English + Urdu', opts.bilingual)}${check('mono', 'Grayscale', opts.gray)}${check('copyImages', 'Public images', opts.images)}</div>
        <div class="proofOptions">${control('printLabels', 'Print titles & Urdu')}${control('printCopy', 'Print options')}</div>
+       <details id="press13"><summary>Print style, links &amp; sharing size</summary><div class="proofTools">
+       ${check('ink13', 'Low-ink PDF · keep PNG colors', opts.lowInk)}${check('wrapMode', 'Click a title on the proof to set a line break', false)}
+       ${control('size13', 'Preview PNG or PDF at size', 'zoom-in')}${control('maps13', 'Approve public maps', 'geo-alt')}<small id="mapsSummary"></small></div></details>
        <details id="advancedOutput"><summary>Proof tools &amp; corrections</summary>
        <div class="proofTools">
        <label>PNG size target<select id="capPNG">${[
@@ -77,6 +81,7 @@ export function bindExport(state, api) {
        ${check('keyCorner', 'Use empty corner for key', opts.corner)}
        <small id="keyPosition"></small>
        ${control('fitKey', 'Fit long titles', 'arrows-collapse')}${control('verifyReport', 'Verify entries & key', 'check2-square')}
+       <label>Compare against shared<select id="baseFormat13"><option value="">Most recent for audience</option><option value="png">PNG</option><option value="pdf">PDF</option><option value="tagged">Tagged PDF</option></select></label>${control('omissions13', 'Review missing dates', 'calendar-x')}
        ${control('comparePages', 'Compare shared page', 'layout-split')}${control('changeCard', 'Correction image', 'card-image')}
        ${control('relatedMonths', 'Check linked months', 'calendar-range')}</div></details>
        <details id="paperOptions"><summary>Paper, margins &amp; week heights</summary>
@@ -97,6 +102,7 @@ export function bindExport(state, api) {
         </details>
         <label>Package format<select id="proofFormat">${[
           ['pair', 'PDF + PNG'],
+          ['weeks', 'Month + weekly PNGs · ZIP'],
           ['pdf', 'PDF'],
           ['png', 'PNG'],
           ['tagged', 'Tagged PDF'],
@@ -169,6 +175,8 @@ export function bindExport(state, api) {
     }
     function read() {
       Object.assign(opts, {
+        gameMarks: el('gameMarks13').checked,
+        lowInk: el('ink13').checked,
         cap: +el('capPNG').value,
         corner: el('keyCorner').checked,
         filter: el('proofAudience').value,
@@ -222,9 +230,11 @@ export function bindExport(state, api) {
         });
       el('downloadSet').textContent = hasBatch()
         ? 'Download approved copies · ZIP'
-        : opts.format === 'pair'
-          ? 'Download PDF + PNG · ZIP'
-          : 'Download ' + (opts.format === 'tagged' ? 'tagged PDF' : opts.format.toUpperCase());
+        : opts.format === 'weeks'
+          ? 'Download month + weeks · ZIP'
+          : opts.format === 'pair'
+            ? 'Download PDF + PNG · ZIP'
+            : 'Download ' + (opts.format === 'tagged' ? 'tagged PDF' : opts.format.toUpperCase());
     }
     function scale() {
       surface.style.width = 100 * zoom + '%';
@@ -249,7 +259,9 @@ export function bindExport(state, api) {
         b.title = 'Edit ' + match.event.title;
         b.setAttribute('aria-label', b.title);
         b.onclick = () => {
-          if (pending || !api.editable()) return;
+          if (pending) return;
+          if (el('wrapMode').checked) return chooseBreak(match, opts, change);
+          if (!api.editable()) return;
           const pos = editState(),
             live = ordered(makeSchedule({ ...state.doc, proofLeagues: opts.leagues }, filter)).find(
               (it) => it.occurrenceKey === r.key,
@@ -346,6 +358,15 @@ export function bindExport(state, api) {
         const snap = await releaseSnapshot(copy, filter, structuredClone(opts), api.layout());
         const result = await captureSheet(api.snapshot(copy, filter), 3, opts.gray, opts);
         if (!valid() || token !== serial) return;
+        const pdfPage = opts.lowInk
+          ? await captureSheet(api.snapshot(copy, filter), 3, opts.gray, { ...opts, inkPage: true })
+          : result;
+        if (!valid() || token !== serial) return;
+        el('mapsSummary').textContent =
+          'Venue links · ' +
+          pdfPage.links.length +
+          '   /   Custom breaks · ' +
+          Object.keys(opts.wraps || {}).length;
         const resized = await scaled(result, opts.cap),
           issues = verify(copy, filter, result);
         if (!valid() || token !== serial) return;
@@ -354,6 +375,7 @@ export function bindExport(state, api) {
           : result.inventory.height
             ? 'Key below the calendar.'
             : 'No key on this page.';
+        if (pdfPage !== result) issues.push(...verify(copy, filter, pdfPage));
         url = URL.createObjectURL(resized.blob);
         img.src = url;
         await img.decode();
@@ -366,7 +388,8 @@ export function bindExport(state, api) {
           snap,
           issues,
           result,
-          full: result.blob,
+          pdfPage,
+          full: pdfPage.blob,
           blob: resized.blob,
         };
         annotate(result, copy, filter);
@@ -375,6 +398,7 @@ export function bindExport(state, api) {
         const crowded = [
           ...new Set([
             ...result.clipped,
+            ...pdfPage.clipped,
             ...Object.keys(copy.cells).filter((k) => (copy.cells[k].plainText || '').length > 100),
           ]),
         ];
@@ -447,13 +471,21 @@ export function bindExport(state, api) {
             alert('Calendar content changed. Please review the refreshed proof.');
             return refresh();
           }
+          if (format === 'weeks') {
+            status.textContent = 'Building weekly images for ' + c.filter + '…';
+            files.push(
+              { name: copyName(c.filter, i) + '.png', blob: c.blob },
+              ...(await weeklyFiles(c, api, opts, copyName(c.filter, i))),
+            );
+            continue;
+          }
           for (const kind of formats(format)) {
             const bytes =
               kind === 'png'
                 ? c.blob
                 : kind === 'tagged'
-                  ? await taggedEdition(c.full, c.copy, c.filter, api.layout())
-                  : await pdfFromImage(c.full, opts.paper);
+                  ? await taggedEdition(c.full, c.copy, c.filter, api.layout(), c.pdfPage.links)
+                  : await pdfFromImage(c.full, opts.paper, c.pdfPage.links);
             await verifyFile(bytes, kind, kind === 'png' ? c.blob : c.full);
             files.push({ name: fileName(copyName(c.filter, i), kind), blob: bytes });
           }
@@ -483,8 +515,11 @@ export function bindExport(state, api) {
         if (valid()) busy(false);
       }
     }
+    bindPress(state, api, opts, () => proof, change);
     outputTools(state, api, opts, () => proof, change);
     for (const id of [
+      'gameMarks13',
+      'ink13',
       'capPNG',
       'keyCorner',
       'mono',
@@ -566,7 +601,7 @@ export function bindExport(state, api) {
         .slice(0, 60);
       if (!name) return;
       read();
-      const options = { ...opts, compact: undefined, heights: [] };
+      const options = { ...opts, wraps: undefined, approvedMaps: undefined, compact: undefined, heights: [] };
       const next = [{ name, options }, ...presets.filter((p) => p.name !== name)];
       if (settings({ presets: next })) {
         api.exportDesk(opts, editState());
