@@ -1,3 +1,4 @@
+import {rebind16} from '../features/month16.js';
 import {rememberRemoval} from '../features/month14.js';
 import {fitBands} from '../ui/program-view.js';
 import {singleDay,sliceInfo} from '../features/program.js';
@@ -980,7 +981,7 @@ function moveEvent(eventId, targetDate, anchorDate, moveMode) {
   };
   const index = appState.doc.events.findIndex((item) => item.id === eventId);
   if (index < 0) return;
-  api.shiftLinked(existing,updated);appState.doc.events[index] = updated;
+  if(!rebind16(existing,updated,appState.doc))return;api.shiftLinked(existing,updated);appState.doc.events[index] = updated;
   schedulePersist(appState.doc, 'event-move', setLastSaved);
   rerender();
 }
@@ -1162,7 +1163,7 @@ function openEventModal(payload) {
   el('deleteEventBtn').textContent=supportsScopedAction(sourceEvent,occurrenceDate)?'Delete entire series':'Delete event';
   api.eventExtras(modalEvent,payload.copy);
   el('eventForm').dataset.park=payload.parkId||'';
-  api.startDrawer?.(sourceEvent,occurrenceDate,payload);api.startProgram(modalEvent.recovered&&modalEvent.anchor?{...modalEvent,startDate:modalEvent.anchor}:modalEvent,occurrenceDate);eventModal.show();
+  api.start16(modalEvent);api.startDrawer?.(sourceEvent,occurrenceDate,payload);api.startProgram(modalEvent.recovered&&modalEvent.anchor?{...modalEvent,startDate:modalEvent.anchor}:modalEvent,occurrenceDate);eventModal.show();
 }
 
 function monthBoundsIso() {
@@ -1399,7 +1400,7 @@ function bindMainUI() {
     const {program,labels,error}=api.readProgram();
     if(error)return invalid(error);
     if(program?.timing==='daily'&&el('endTime').value&&el('endTime').value<=el('startTime').value)return invalid('For overnight hours select Continuous timing.');
-    const info=api.readExtras();
+    const info=api.readExtras();try{api.extra16(info)}catch(err){return invalid(err.message)}
     if(program){info.program=program;if(program.resetPaint){delete info.paint;delete program.resetPaint}}
     else delete info.program;
     const payload = normalizeEvent({
@@ -1453,7 +1454,7 @@ function bindMainUI() {
         appState.doc.events.push({ ...payload, id: uuid() });
       } else {
         const idx = appState.doc.events.findIndex((e) => e.id === payload.id);
-        if (idx >= 0) {api.shiftLinked(original,payload);appState.doc.events[idx] = payload;}
+        if (idx >= 0) {if(!rebind16(original,payload,appState.doc))return;api.shiftLinked(original,payload);appState.doc.events[idx] = payload;}
         else appState.doc.events.push(payload);
       }
     }

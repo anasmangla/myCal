@@ -18,7 +18,7 @@ function publicCopy(doc, include, images) {
         : [];
   }
   copy.unscheduled = [];
-  delete copy.settings.follow15;delete copy.settings.removed14;
+  delete copy.settings.desk16;delete copy.settings.follow15;delete copy.settings.removed14;
   for(const e of copy.events)if(e.info){delete e.info.holds14;delete e.info.lastImport15}
   copy.settings.reviews = {};
   return copy;

@@ -148,10 +148,10 @@ export async function scaled(result, cap) {
           : '',
   };
 }
-export async function pdfImage(blob) {
+export async function pdfImage(blob,index=0,opened) {
   const { PDFDocument, PDFName } = await import('https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/+esm');
-  const pdf = await PDFDocument.load(await blob.arrayBuffer()),
-    page = pdf.getPages()[0];
+  const pdf = opened||await PDFDocument.load(await blob.arrayBuffer()),
+    page = pdf.getPages()[index];
   const images = page.node.Resources().lookup(PDFName.of('XObject'));
   const img = images.lookup(images.keys()[0]);
   const number = (k) => img.dict.lookup(PDFName.of(k)).asNumber();
@@ -177,7 +177,7 @@ export async function pdfImage(blob) {
   ctx.putImageData(data, 0, 0);
   return canvas;
 }
-export async function verifyFile(blob, kind, original) {
+export async function verifyFile(blob, kind, original,index=0,opened) {
   const proof = await createImageBitmap(original);
   try {
     if (kind === 'png') {
@@ -186,7 +186,7 @@ export async function verifyFile(blob, kind, original) {
       img.close();
       if (!valid) throw Error('PNG dimensions changed.');
     } else {
-      const sheet = await pdfImage(blob);
+      const sheet = await pdfImage(blob,index,opened);
       if (sheet.width !== proof.width || sheet.height !== proof.height)
         throw Error('Unexpected PDF page dimensions.');
       const a = sheet.getContext('2d'),

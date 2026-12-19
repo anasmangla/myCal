@@ -1,3 +1,5 @@
+import {patternLabels16,samples16} from './styles16.js';
+import {faint16} from './swatch.js';
 import {extraFields,readExtras,setExtras,sampleLogo,palette15} from './style15.js';
 import {extras} from '../features/style15.js';
 import { captureSheet } from './community.js';
@@ -237,7 +239,7 @@ export function bindStyles(state, api, selected) {
     const choices = [...themes.map(preset), ...(api.desk.config.customStyles || [])];
     const dialog = panel(
       'Colors & patterns',
-      `<div class="panelActions"><button id="pack13">Color sets & venue symbols</button><button id="orderBands">Banner order & headings</button><button id="styleCheck">Check similar styles</button><button id="palette15">Overlap colors &amp; legend</button></div>
+      `<div class="panelActions"><button id="pack13">Color sets & venue symbols</button><button id="orderBands">Banner order & headings</button><button id="styleCheck">Check similar styles</button><button id="meanings16">Pattern meanings</button><button id="samples16">Print test strip</button><button id="palette15">Overlap colors &amp; legend</button></div>
  <div class="sample14"><div class="stylePreview" id="small14"></div><div class="stylePreview" id="styleSample"></div></div><small id="edge14"></small>
  <details><summary>Style sources & individual resets</summary><div id="sources14"></div></details>
  <details><summary>Games on the calendar</summary><div id="gameSamples14"></div></details>
@@ -323,6 +325,7 @@ export function bindStyles(state, api, selected) {
         (narrow < +current.size * 0.68 || +current.size <= 6 || +current.strength < 11)
           ? 'Fine detail may disappear. Try dots, a wider edge or stronger intensity.'
           : '';
+      if(faint16(current))el('edge14').textContent='Pattern may be faint in print. Increase intensity or change the pattern color.';
       const baseline = target.value === 'one' ? prefs.styleRules?.[typeOf(it)] : null;
       const base = baseline?.link ? prefs.linkedStyles?.[baseline.link] || baseline : baseline || choices[0];
       const source =
@@ -377,6 +380,9 @@ export function bindStyles(state, api, selected) {
         (k === 'one' ? 'Applies to the entire event.' : 'Month rule · individual styles stay in place.');
       el('resetStyle').textContent = k === 'one' ? 'Use month rule' : 'Remove rule';
     };
+    el('patternColor16').oninput=()=>{el('ink16').checked=true};
+    el('meanings16').onclick=()=>patternLabels16(state,api);
+    el('samples16').onclick=()=>samples16(state,read);
     el('palette15').onclick=()=>palette15(state,api,list);sampleLogo(preview);
     const fill = (p) => {setExtras(p);
       for (const k of props) el('style' + k).value = p[k.toLowerCase()] ?? (k === 'Treatment' ? 'solid' : 0);

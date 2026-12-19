@@ -1,3 +1,5 @@
+import {sessionTools16} from './session16.js';
+import {recalc16} from '../features/session16.js';
 import {laneFields,scheduleTools} from './program15.js';
 import { timelineTools } from './timeline14.js';
 import { el, esc } from './planner.js';
@@ -46,7 +48,7 @@ export function openSessions(e, days, apply) {
     undo = [],
     queued;
   d.innerHTML = `<header><div><h2>${esc(e.title || 'Program')} · All sessions</h2><small>${esc(first)} – ${esc(e.endDate)} · Buffalo time · Blank fields follow the program. Drag a grip to another date.</small></div><button id="cancel13">Cancel</button></header>
- <div class="matrixBar"><button id="timeline14">Timeline</button><button id="block15">Move / copy block</button><button id="linkDays15">Link schedules</button><button id="markers15">Milestones</button><button id="rotate14">Weeks A / B</button><button id="paste13">Paste rows</button><button id="repeat13">Repeat hours</button><button id="undo13">Undo table change</button><span id="default13"></span></div>
+ <div class="matrixBar"><button id="stages16">Phases</button><button id="agenda16">Swap days</button><button id="links16">Timing, groups &amp; makeups</button><button id="windows16">Arrival &amp; pickup</button><button id="edge16">Mark dates</button><button id="timeline14">Timeline</button><button id="block15">Move / copy block</button><button id="linkDays15">Link schedules</button><button id="markers15">Milestones</button><button id="rotate14">Weeks A / B</button><button id="paste13">Paste rows</button><button id="repeat13">Repeat hours</button><button id="undo13">Undo table change</button><span id="default13"></span></div>
  <section id="tools13" hidden></section><div id="warn13" role="alert"></div>
  <div class="tableScroll"><table><thead><tr><th>Date</th><th>Start</th><th>End</th><th>Next day</th><th>Activity</th><th>Venue</th><th>Audience</th><th>Track</th><th>Fixed</th><th>Private</th><th>Cancel</th><th>Highlight</th><th></th></tr></thead><tbody></tbody></table></div>
  <footer><small>Use Tab to advance. Apply, then save the event to publish your edits to the calendar.</small><button class="primary" id="use13">Apply sessions</button></footer>`;
@@ -90,6 +92,7 @@ export function openSessions(e, days, apply) {
     hide();
     draw();
   };
+  sessionTools16(q,show,()=>rows,e,date,n,commit);
   scheduleTools(q,show,()=>rows,e,date,n,commit);
   timelineTools(q, show, () => rows, e, date, n, commit);
   const time = (k, x) => `<input type="time" data-field="${k}" aria-label="${k}" value="${esc(x[k])}">`;
@@ -149,6 +152,13 @@ export function openSessions(e, days, apply) {
     else delete parts[j][k];
     rows[i] = joinRows(parts, rows[i]);
     hide();
+    if(['start','end','overnight'].includes(k)&&parts.some(x=>x.after16)){
+      try{rows=recalc16(rows,e).next;for(const [j,r] of splitRows(rows[i]).entries()){
+        const tr=q('tr[data-i="'+i+'"][data-j="'+j+'"]');if(!tr)continue;
+        for(const key of ['start','end'])tr.querySelector('[data-field="'+key+'"]').value=r[key]||'';
+        tr.querySelector('[data-field=overnight]').checked=!!r.overnight
+      }}catch(err){warn.textContent=err.message}
+    }
     if (['start', 'end', 'venue'].includes(k)) {
       const b = t.parentElement.querySelector('button');
       b.textContent = value ? 'Use default' : 'Default';
@@ -296,6 +306,7 @@ export function openSessions(e, days, apply) {
   };
   q('#cancel13').onclick = () => d.close();
   q('#use13').onclick = () => {
+    try{const result=recalc16(rows,e);if(result.notes.length&&!confirm(result.notes.join('\n')+'\nApply these overlapping sessions?'))return;rows=result.next}catch(err){warn.textContent=err.message;return}
     for (const [i, day] of Object.entries(rows))
       if (!day.gap && !day.cancelled)
         for (const r of splitRows(day)) {

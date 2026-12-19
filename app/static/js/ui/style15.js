@@ -2,14 +2,15 @@ import { el, esc, panel, close } from './planner.js';
 import { styleOf, preset, swatch, rgb, contrast } from './swatch.js';
 import { extras, styleKey, overlaps15, suggestions15 } from '../features/style15.js';
 import { themes, patterns } from '../features/program.js';
-export const extraFields = `<label>Co-host name<input maxlength="32" id="coHost15" placeholder="Optional"></label><label>Second edge<input type="color" id="edgeColor15"></label><label>Symbol spacing<input type="range" min="3" max="64" id="spacing15"></label><label>Black ink<select id="inkPattern15"><option value="">Use original</option>${patterns.map((x) => `<option>${x}</option>`).join('')}</select></label>
+export const extraFields = `<label><span><input type="checkbox" id="ink16"> Pattern color</span><input type="color" id="patternColor16" value="#ffffff"></label><label>Co-host name<input maxlength="32" id="coHost15" placeholder="Optional"></label><label>Second edge<input type="color" id="edgeColor15"></label><label>Symbol spacing<input type="range" min="3" max="64" id="spacing15"></label><label>Black ink<select id="inkPattern15"><option value="">Use original</option>${patterns.map((x) => `<option>${x}</option>`).join('')}</select></label>
 <details id="logo15"><summary>Sample logo or header</summary><div class="tools14"><canvas width="165" height="165" id="sampleLogo15" title="Click a logo color"></canvas><div><div id="header15"></div><div id="tones15"></div><small>Choose a shade, then Apply style or Save favorite.</small></div></div></details>`;
 export const readExtras = () =>
   extras(
-    Object.fromEntries(['coHost', 'edgeColor', 'spacing', 'inkPattern'].map((k) => [k, el(k + '15').value])),
+     {patternColor:el('ink16').checked?el('patternColor16').value:'',...Object.fromEntries(['coHost', 'edgeColor', 'spacing', 'inkPattern'].map((k) => [k, el(k + '15').value]))},
   );
 export function setExtras(p) {
-  for (const [k, v] of Object.entries(extras(p)))
+  el('ink16').checked=!!p.patternColor;el('patternColor16').value=p.patternColor||'#ffffff';
+  for (const [k, v] of Object.entries(extras(p)))if(k!=='patternColor')
     el(k + '15').value = k === 'edgeColor' && !v ? '#dbad4e' : v;
 }
 export function sampleLogo(preview) {

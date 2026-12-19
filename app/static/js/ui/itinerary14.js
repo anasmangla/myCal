@@ -158,10 +158,13 @@ export function itineraryRows(state,api,it,months,filter){const e=it.event;const
         }
         const x = map[m][day]?.find((v) => v.seriesKey === it.seriesKey);
         if (!x) continue;
+        if(x.phase16)rows.push([day,'',x.phase16.name,'',false]);
+        for(const w of x.windows16||[])if(w.name==='Arrival')rows.push([day,w.when,w.name,w.note,false]);
         for (const s of [...(x.sessions || [])].sort((a, b) => a.startTime.localeCompare(b.startTime))) {
           if (s.private || s.hidden) continue;
           rows.push([day, s.when, s.activity || e.title, s.location, s.cancelled]);
         }
+        for(const w of x.windows16||[])if(w.name==='Pickup')rows.push([day,w.when,w.name,w.note,false]);
       }
 return rows
 }

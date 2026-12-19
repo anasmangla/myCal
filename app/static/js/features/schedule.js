@@ -1,3 +1,4 @@
+import {confirmation16} from './month16.js';
 import {excluded} from './month14.js';
 import {offsetOf,isRange,planDay,arrange} from './program.js';
 import { gamesFor } from './sports.js';
@@ -73,6 +74,7 @@ export function clock(e, date = e.startDate) {
 }
 export function audienceMatch(e, audience) {
   if (!audience || audience === 'All') return true;
+  if(e.info?.also16?.length)return e.audience===audience||e.info.also16.includes(audience);
   if (audience === 'Tahir Academy') return isAcademy(e);
   if (e.audience === audience) return true;
   const label = e.category + ' ' + e.title;
@@ -120,6 +122,12 @@ export function makeSchedule(doc, audience = 'All') {
       if(excluded(doc,it.seriesKey,day)||excluded(doc,e.info?.importKey,day))return false;
       const extra=(it.isUsaJamaat||e.league)?doc.settings.presentation?.[it.seriesKey]:null;
       it.event = extra?{...e,info:extra}:e;
+      const status=it.event.info?.skip16?.[day];
+      if(e.recurrenceType==='weekly'&&status==='skip')return false;
+      if(e.recurrenceType==='weekly'&&status==='cancel')it.event={...it.event,info:{...it.event.info,cancelled:true}};
+      const info=it.event.info;
+      if(doc.community&&info?.roomWait16)it.event={...it.event,location:'Room to be announced',info:{...info,room:''}};
+      if(doc.community&&info?.timeWait16)it.event={...it.event,startTime:'',endTime:'',timePending:true};
       it.urdu=doc.showUrdu?it.event.info?.urdu:'';
       it.short=it.event.info?.short;
       it.cancelled=it.event.info?.cancelled;
@@ -141,11 +149,12 @@ export function makeSchedule(doc, audience = 'All') {
  if(it.scoped||audience!=='All')return it.sessions.length>0;
         if(doc.community&&it.event.info?.grouped&&!it.sessions.length)return false;
       }
-      return audienceMatch(e, audience);
+      return audienceMatch(it.event, audience);
     });
   }
   if(doc.weekDays)for(const d of Object.keys(map))if(!doc.weekDays.includes(d))delete map[d];
   arrange(map,doc,audience);
+  for(const x of Object.values(map).flat())confirmation16(x,x.event.info);
   for(const [d,items] of Object.entries(map)){
   const order=doc.settings.dayOrder?.[d];if(order)for(const it of items){const rank=order.indexOf(it.seriesKey);if(rank>=0)it.rank=rank-10000}
   }

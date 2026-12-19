@@ -34,7 +34,7 @@ export async function appendix(state, api, p, programs, start, paper, mono) {
       for (const [day, time, title, where, off] of rows) {
         const row = document.createElement('div');
         row.innerHTML = `<b>${esc(shortDate(day))}</b><span>${esc(time)}</span><span>${off ? '<strong>Cancelled · </strong>' : ''}${esc(title)}<small>${esc([where, e.info?.room].filter(Boolean).join(' · '))}</small></span>`;
-        n.append(row);
+        row.dataset.day=day;n.append(row);
         if (n.scrollHeight > n.clientHeight) {
           n = page();
           n.append(row);
@@ -49,7 +49,7 @@ export async function appendix(state, api, p, programs, start, paper, mono) {
         '← Return to calendar      ·      ' + (start + i + 1) + ' / ' + (start + all.length);
       if (mono) n.querySelectorAll('*').forEach((b) => (b.style.color = '#171717'));
       const c = await render(n, { scale: 2, backgroundColor: '#fff', logging: false });
-      pages.push({ blob: await encode(c), key });
+      pages.push({ blob: await encode(c),key,lines16:[...n.querySelectorAll('[data-day]')].map(r=>({day:r.dataset.day,text:r.innerText})) });
     }
     return pages;
   } finally {

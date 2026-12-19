@@ -1,3 +1,4 @@
+import {bindDesk16} from '../ui/desk16.js';
 import {bindDesk15} from '../ui/desk15.js';
 import {bindMonthly15} from '../ui/month15.js';
 import {bindItineraries} from '../ui/itinerary14.js';
@@ -102,12 +103,12 @@ export function setup(api) {
   api.day = (date) => dayInfo(state, date, api);
   api.refresh = () => {
     refreshViews(state, api);
-    api.syncEditButtons();api.studioRefresh?.();api.refresh14?.();api.refresh15?.();
+    api.syncEditButtons();api.studioRefresh?.();api.refresh14?.();api.refresh15?.();api.refresh16?.();
   };
   api.notice = notify;
   bindEditing(state, api);
   bindRecovery(state, api);
-  bindPublication(state, api);bindStudio(state,api);bindDesk(state,api);bindPrograms(state,api);bindWorkbench(state,api);record=api.track13;bindItineraries(state,api);bindMonthly(state,api);bindWorkspace(state,api);bindDesk15(state,api);bindMonthly15(state,api);
+  bindPublication(state, api);bindStudio(state,api);bindDesk(state,api);bindPrograms(state,api);bindWorkbench(state,api);record=api.track13;bindItineraries(state,api);bindMonthly(state,api);bindWorkspace(state,api);bindDesk15(state,api);bindMonthly15(state,api);bindDesk16(state,api);
   el('closeSide').onclick = () => el('sidePanel').classList.add('d-none');
   el('dismissUndo').onclick = () => (el('undoBanner').hidden = true);
   const step = (redo) => {

@@ -6,13 +6,14 @@ const fields = [
   'activity',
   'venue',
   'track',
-  'audience',
+  'audience','also16',
   'overnight',
   'special',
   'fixed',
   'private',
   'cancelled',
 ];
+const same16=(a,b)=>JSON.stringify(a||'')===JSON.stringify(b||'');
 function plain(row) {
   return Object.fromEntries(fields.filter((k) => row[k]).map((k) => [k, row[k]]));
 }
@@ -40,9 +41,9 @@ export function linkedSchedule(rows, src, dates, id, reset = false) {
           ((current.private && !template.private) ||
             (current.cancelled && !template.cancelled) ||
             (current.fixed && ['start', 'end'].includes(key) && current[key] !== template[key]) ||
-            (!reset && (current[key] || '') !== (old[key] || '') && current[key] !== template[key]))
+            (!reset && !same16(current[key],old[key]) && !same16(current[key],template[key])))
         ) {
-          if ((current[key] || '') !== (template[key] || '')) protectedFields.push([k, key]);
+          if (!same16(current[key],template[key])) protectedFields.push([k, key]);
           continue;
         }
         if (template[key]) row[key] = template[key];

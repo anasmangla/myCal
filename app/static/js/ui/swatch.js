@@ -45,13 +45,19 @@ export function contrast(p) {
         l = lum(pen) + 0.05;
       const ratio = Math.min(
         ...[0, alpha].map((a) => {
-          const v = lum(base.map((n, i) => n * (1 - a) + pen[i] * a)) + 0.05;
+          const v = lum(base.map((n, i) => n * (1 - a) + (p.patternColor?rgb(p.patternColor):pen)[i] * a)) + 0.05;
           return Math.max(v / l, l / v);
         }),
       );
       return { ink, ratio };
     })
     .sort((a, b) => b.ratio - a.ratio)[0];
+}
+export function faint16(p){
+ if(p.pattern==='solid'||!p.patternColor)return false;
+ const base=fillTone(p),mark=rgb(p.patternColor),opacity=(+p.strength||18)/100;
+ const a=lum(base)+.05,b=lum(base.map((v,i)=>v*(1-opacity)+mark[i]*opacity))+.05;
+ return Math.max(a/b,b/a)<1.25
 }
 export function swatch(n, p, tint = false) {
   n.querySelectorAll(':scope > .motifTab').forEach(x=>x.remove());
@@ -64,7 +70,7 @@ export function swatch(n, p, tint = false) {
 
   const [r, g, b] = rgb(p.color),
     c = `rgb(${r},${g},${b})`;
-  const { ink, ratio } = contrast(p);
+  const { ink:textInk, ratio } = contrast(p);const ink=/^#[a-f0-9]{6}$/i.test(p.patternColor)?p.patternColor:textInk;
   const pattern = patterns.indexOf(p.pattern),
     size = Math.max(4, Math.min(28, +p.size || 12)),
     alpha = Math.min(0.65, Math.max(0.05, +p.strength / 100 || 0.18));
@@ -99,7 +105,7 @@ export function swatch(n, p, tint = false) {
     : 'none';
   n.classList.add('styledItem');
   n.style.setProperty('background-color', 'rgb(' + fillTone(p).join(',') + ')', 'important');
-  n.style.setProperty('color', ink, 'important');
+  n.style.setProperty('color', textInk, 'important');
   n.style.removeProperty('padding-left');
   n.style.backgroundImage = 'none';
   const tab = p.place === 'left' || p.place === 'top';

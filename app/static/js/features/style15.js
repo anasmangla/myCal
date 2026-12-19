@@ -3,6 +3,7 @@ export function extras(p) {
   const edge = p.coHost?.trim() || '';
   return {
     coHost: edge,
+    ...(/^#[0-9a-f]{6}$/i.test(p.patternColor)?{patternColor:p.patternColor}:{}),
     edgeColor: edge ? p.edgeColor || '#dbad4e' : '',
     spacing: +p.spacing || 12,
     inkPattern: p.inkPattern || '',

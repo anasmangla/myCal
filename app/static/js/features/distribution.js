@@ -2,7 +2,7 @@ export const labels = { booklet:'Calendar booklet PDF',sheets:'Calendar image pa
 export function parts(f) {
   return f.copies.flatMap((c) => {
     const format = c.settings?.format || 'pair';
-    return (format === 'pair' ? ['png', 'pdf'] : format === 'weeks' ? c.weeklyOnly?['weeks']:['png', 'weeks'] : [format]).map(
+    return (format==='paired16'?['booklet','sheets']:format === 'pair' ? ['png', 'pdf'] : format === 'weeks' ? c.weeklyOnly?['weeks']:['png', 'weeks'] : [format]).map(
       (kind) => ({ kind, key: c.filter + '|' + kind, copy: c }),
     );
   });

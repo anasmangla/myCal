@@ -33,7 +33,7 @@ export async function releaseSnapshot(doc, filter, settings, brand) {
       e.color,
       ...(it.paint ? [it.paint] : []),
       e.audience,
-      ...(it.program ? [it.program, it.keyNumber, it.detail] : []),...(it.milestone15?[it.milestone15]:[]),
+      ...(it.program ? [it.program, it.keyNumber, it.detail] : []),...(it.milestone15?[it.milestone15]:[]),...[it.phase16,it.accent16,it.windows16,it.event.info?.also16?.length?it.event.info.also16:null].filter(Boolean),
     ]);
   }
   for (const [day, c] of Object.entries(doc.cells)) {

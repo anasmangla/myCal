@@ -63,9 +63,9 @@ export function dailyChip(node, it) {
     return;
   }
   if (s.private || it.event.visibility === 'private') node.append(tag('b', 'flag', 'Private '));
-  if (s.dayOff || s.cancelled) node.append(tag('b', 'dayOff', 'Cancelled · ' + (it.short || it.event.title)));
+  if (s.dayOff || s.cancelled) node.append(tag('b', 'dayOff', 'Cancelled · ' + (it.short || it.event.title)+(s.reference16?' · '+s.activity:'')));
   else {
-    if (s.startTime) node.append(tag('strong', 'sessionTime', it.when));
+    if (s.startTime||it.event.info?.timeWait16) node.append(tag('strong', 'sessionTime', it.when));
     if (s.activity) node.append(tag('span', 'activity', s.activity));
     if (s.location) node.append(tag('span', 'sessionVenue', s.location));
     if (!s.startTime && !s.activity && !s.location) node.append(tag('span', '', it.when));
@@ -93,8 +93,18 @@ function drawKey(body, rows, open, context) {
     for (const x of [it, ...(it.sessions || [])])
       if (x.marker && x.location) symbols.set(x.location, x.marker);
   const milestones=Object.values(rows).flat().filter(x=>x.milestone15&&(x.milestone15.length>8||x.program?.strip));
-  if (!milestones.length&&!entries.size && !paints.size && !symbols.size) return;
+  const meanings=new Map();
+  for(const x of Object.values(rows).flat())for(const k of [x.paint?.pattern||x.program?.pattern,x.accent16?.pattern]){
+    const meaning=x.meanings16?.[k];if(meaning&&k&&k!=='solid')meanings.set(k,meaning)
+  }
+  if (!meanings.size&&!milestones.length&&!entries.size && !paints.size && !symbols.size) return;
   const key = tag('div', 'programKey');
+  if(meanings.size){
+    const samples=tag('div','styleLegend');
+    for(const [k,v] of meanings){
+      const chip=tag('span','',k+' · '+v);swatch(chip,{color:'#213e51',pattern:k,place:'left',strength:60,clearance:20});samples.append(chip)
+    }key.append(samples)
+  }
   if(milestones.length)key.append(tag('div','venueLegend',milestones.map(x=>'▴ '+shortDate(x.occurrenceDate)+' · '+x.event.title+' · '+x.milestone15).join('   /   ')));
   if (symbols.size)
     key.append(tag('div', 'venueLegend', [...symbols].map(([v, m]) => m + ' ' + v).join('   ·   ')));
@@ -102,7 +112,7 @@ function drawKey(body, rows, open, context) {
     const legend = tag('div', 'styleLegend');
     for (const p of paints.values()) {
       const node = tag('span', '', [p.name,p.coHost].filter(Boolean).join(' + '));
-      swatch(node, p);
+      swatch(node, p);node.dataset.match16=styleKey(p);
       legend.append(node);
     }
     key.append(legend);
@@ -239,7 +249,7 @@ export function drawBands(body, weekDates, rows, open, context, drop, decorate, 
     for (const [col, day] of days.entries())
       for (const item of rows[day] || []) {
         if (!item.program || item.program.strip) continue;
-        const same = (n) => rows[days[n]]?.find((it) => it.seriesKey === item.seriesKey);
+        const same = (n) => rows[days[n]]?.find((it) => it.seriesKey === item.seriesKey && it.phase16?.name===item.phase16?.name);
         if (!item.program.separate15&&same(col - 1)) continue;
         let last = col;
         while (!item.program.separate15&&last < 6 && same(last + 1)) last++;
@@ -295,7 +305,8 @@ export function drawBands(body, weekDates, rows, open, context, drop, decorate, 
     const usual = firstSeen && item.usual && !item.keyNumber ? ' · ' + item.usual + ' unless noted' : '';
     const bar =
       (left ? '← ' : fromBreak ? '┃ ' : '') +
-      name +
+      name + (item.phase16?' · '+item.phase16.name:'') +
+      days.slice(col,last+1).flatMap((day,j)=>(same(col+j)?.windows16||[]).map(w=>' · '+(last===col?'':shortDate(day)+' ')+w.name+' '+w.when)).join('') +
       (item.compact ? '' : dates) +
       usual +
       (right ? ' →' : toBreak ? ' ┃' : '');
@@ -304,6 +315,17 @@ export function drawBands(body, weekDates, rows, open, context, drop, decorate, 
     decorate(btn, { ...item, session: null, cancelled: !!item.event.info?.cancelled }, bar);
     btn.style.removeProperty('background-color');
     colors(btn, item);
+    if(item.phase16){
+      swatch(btn,{...styleOf(item),color:item.phase16.color,treatment:'solid'});
+      btn.style.setProperty('border-bottom','3px solid '+item.phase16.base,'important')
+    }
+    for(let pos=col;pos<=last;pos++){
+      const mark=same(pos)?.accent16;if(!mark)continue;
+      const tick=tag('span','tick16',mark.label);
+      swatch(tick,{color:'#163e55',pattern:mark.pattern,strength:52,size:10,place:'top'});
+      tick.style.left=((pos-col)*100/(last-col+1))+'%';tick.style.width=100/(last-col+1)+'%';
+      btn.style.setProperty('padding-top','22px','important');btn.append(tick)
+    }
     let phase=offsetOf(item.event.startDate,days[col]);
     const sessions=item.event.info?.program?.days||{};
     for(let i=phase-1;i>=0;i--)if(sessions[i]?.gap){phase-=i+1;break}

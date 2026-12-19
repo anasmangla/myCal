@@ -1,3 +1,4 @@
+import {recalc16} from '../features/session16.js';
 import {refreshLinks} from '../features/program15.js';
 import {special15} from '../features/style15.js';
 import {swatch as drawSwatch,preset} from './swatch.js';
@@ -285,7 +286,7 @@ function picker(root, event, focus, inline = false) {
      const sync=refreshLinks(saved);
      const show=k=>shortDate(shift(first,k));
      if(sync.updates.length&&!confirm('Update linked dates · '+sync.updates.map(show).join(', ')+(sync.exceptions.length?'\nPreserve exceptions · '+sync.exceptions.map(([k,v])=>show(k)+' '+v).join(', '):'')))return {error:'Review the linked dates under All sessions → Link schedules before saving.'};
-     rows=sync.next
+     rows=recalc16(sync.next,{...event,startTime,endTime:inline?el('endTime').value:event.endTime}).next
     }catch(err){return {error:err.message}}
     for (const [i, d] of Object.entries(rows)) {
       if (

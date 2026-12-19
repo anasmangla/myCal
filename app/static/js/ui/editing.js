@@ -163,6 +163,7 @@ export function bindEditing(state, api) {
   api.run = (action, it, dropDate) => {
     dismiss();
     close();
+    if(action==='comment16'||action==='compare16')return api.workspace16(action==='comment16'?5:0,it);
     if(action==='deadline15')return api.deadline15(it);
     if(action==='moveOne15'||action==='moveAll15'){if(api.editable())datePicker(state,api,it,action==='moveOne15'?'single':'all',false);return}
     if(action==='session15'){if(!api.editable())return;api.programDialog(it);el('programQuick')?.querySelector('.openGrid13')?.click();document.querySelector('.matrix13 [data-i="'+Math.round((Date.parse(it.occurrenceDate)-Date.parse(it.event.startDate))/86400000)+'"] [data-field=start]')?.focus();return}
@@ -269,7 +270,7 @@ export function bindEditing(state, api) {
       ${item('move', 'calendar-event', 'Move to another date')}
       ${n>1?item('moveOne15','calendar-day','Move this date · 1 date')+item('moveAll15','calendar-range','Move series · '+n+' dates this month'):''}
       ${it.program?item('session15','clock','Move a session · 1 session'):''}
-      ${item('deadline15','bell','Private confirmation deadline')}
+      ${item('comment16','chat','Pin a private comment')}${item('compare16','columns','Compare dates')}${item('deadline15','bell','Private confirmation deadline')}
       ${item('duplicate', 'copy', 'Duplicate on a date')}
       ${item('copy', 'clipboard', 'Copy for pasting')}${copied?item('special14','clipboard-check','Paste selected fields…'):''}
       ${it.program?item('itinerary14','file-pdf','Program itinerary…'):''}${it.program&&it.event.endDate>it.event.startDate?item('split14','scissors','Split before a date…'):''}

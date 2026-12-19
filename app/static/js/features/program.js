@@ -1,3 +1,4 @@
+import {reference16} from './session16.js';
 import {protect15} from './layout15.js';
 import {styleKey} from './style15.js';
 import {trackText} from './program15.js';
@@ -131,12 +132,14 @@ export function planDay(it, offset, community, clock, filter = 'All', match = ()
           .join(' · ');
         s.title = e.title + ' · ' + s.activity;
       }
+      s.reference16=reference16(e,row,r=>allowedSession(r,e,filter,match));
+      if(s.reference16)s.activity=[s.activity,s.reference16].filter(Boolean).join(' · ');
       s.cancelled = !!(s.cancelled || row.sessionCancelled || d.cancelled);
       s.dayOff = !!d.cancelled;
       s.ordinal = i;
       s.overnight = !!row.overnight;
       s.special = !!row.special;
-      s.audience = row.audience || e.audience;
+      s.audience = row.audience || e.audience; s.also16=row.also16||(!row.audience?e.info?.also16:[])||[];
       s.included = allowedSession(row, e, filter, match);
       s.when = clock({ ...e, ...s, timePending: continuous ? false : e.timePending }, it.occurrenceDate);
       if (s.overnight && s.startTime && s.endTime) s.when = overnightClock(it.occurrenceDate, s, clock);
@@ -169,14 +172,19 @@ export function planDay(it, offset, community, clock, filter = 'All', match = ()
   it.displayText = [e.title, it.detail].filter(Boolean).join(' · ');
   it.gridText = it.short || it.displayText;
   detailsFor(it, p);
-  if(!d.private&&!d.gap&&pieces.some(s=>!s.ordinal&&!s.cancelled))it.milestone15=d.milestone15||'';
+  if(!d.private&&!d.gap&&pieces.some(s=>!s.ordinal&&!s.cancelled)&&!it.cancelled){
+    it.milestone15=d.milestone15||'';
+    it.phase16=d.phase16;it.accent16=d.accent16;
+    if(d.window16&&!e.info?.timeWait16)it.windows16=Object.entries(d.window16).map(([name,w])=>({name,when:clock(w,it.occurrenceDate),note:w.note}));
+  }
+  if(pieces.some(s=>s.reference16)){it.showHighlight=true;it.printDetail=it.detail}
   if(p.tracks15&&!d.cancelled){const text=trackText(pieces);if(text){it.printDetail=text;it.detail=text;it.groupTimes15=true}}
   if (it.summaryHours) {
     const hours=e.startTime?clock(e,it.occurrenceDate):'';
     const spansChange=hours&&clock(e,e.startDate)!==clock(e,e.endDate);
     it.usual = [spansChange?hours.replace(/ (EST|EDT)$/, ' Eastern'):hours, e.location].filter(Boolean).join(' · ');
   }
-  it.scoped = [d, ...(d.more || [])].some((r) => r.audience);
+  it.scoped = [d, ...(d.more || [])].some((r) => r.audience||r.also16?.length);
 }
 export function expandDay(it) {
   if (!it.sessions?.length) return [it];
@@ -242,6 +250,7 @@ export function arrange(rows, doc, filter) {
       it.paint = { ...prefs.linkedStyles[it.paint.link], link: it.paint.link };
     if(it.paint)it.legend15=prefs.alias15?.[styleKey(it.paint)];
     else if(it.program&&pr?.styled){const t=themes.find(t=>t[0]===it.program.theme)||themes[0];it.legend15=prefs.alias15?.[styleKey({color:t[2],pattern:it.program.pattern})]}
+    it.meanings16=prefs.meanings16;
     const mark = (v) => (/^[■●◆▲★⬟◈✚]$/u.test(prefs.symbols?.[v]) ? prefs.symbols[v] : '');
     it.marker = mark(it.location);
     for (const s of it.sessions || []) s.marker = mark(s.location);

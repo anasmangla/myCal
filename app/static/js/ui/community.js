@@ -1,3 +1,4 @@
+import {format16,enlarge16} from './editions16.js';
 import {placeNotice,navAreas} from './pages15.js';
 import {wordBoxes} from './proof14.js';
 import {lowInk} from './palettes.js';
@@ -58,7 +59,7 @@ function sheetHolder(node, options) {
   holder.style.width = width + 'px';
   holder.style.height = height + 'px';
   const grid = sheet.querySelector('.month-grid');
-  grid.classList.remove('focusWeek');preparePrint(sheet,options);if(options.inkPage)lowInk(sheet);
+  grid.classList.remove('focusWeek');preparePrint(sheet,options);format16(sheet,options);if(options.inkPage)lowInk(sheet);
   if (options.heights?.length === grid.querySelectorAll('.day-cell').length / 7)
     grid.style.gridTemplateRows = options.heights.map((n) => 'minmax(0,' + n + 'fr)').join(' ');
   holder.append(sheet);
@@ -148,8 +149,14 @@ export async function captureSheet(node, scale = 3, gray = false, options = {}) 
     await document.fonts.ready;
     await Promise.all([...sheet.querySelectorAll('img')].map((img) => img.decode()));
     fitBands(sheet.querySelector('.month-grid'),!!options.heights?.length);
-    const placement15=placeNotice(sheet,options);
-    placeKey(sheet,options);const checks = {placement15,areas15:navAreas(sheet), inventory:inventory(sheet),...proofChecks(sheet), ...layoutMetrics(sheet, options) };
+    const placement15=[enlarge16(sheet,options),placeNotice(sheet,options)].filter(Boolean).join(' · ');
+    placeKey(sheet,options);
+    if(sheet.querySelector(':scope > :is(.below16,.footer15,.next16)')){
+      const rows=[...sheet.children].filter(n=>getComputedStyle(n).display!=='none'&&!['absolute','fixed'].includes(getComputedStyle(n).position));
+      sheet.style.setProperty('grid-template-rows',rows.map(n=>n.matches('.month-grid')?'minmax(0,1fr)':n.matches('.sheet-header')?'61px':n.matches('.weekday-row')?'29px':n.matches('.legend')?'25px':'auto').join(' '),'important');
+      fitBands(sheet.querySelector('.month-grid'),!!options.heights?.length)
+    }
+    const checks = {placement15,areas15:navAreas(sheet), inventory:inventory(sheet),...proofChecks(sheet), ...layoutMetrics(sheet, options) };
     if(options.wordCheck14){
      checks.words=wordBoxes(sheet);
      for(const n of sheet.querySelectorAll('.event-chip,.weekband,.keyTitle,.keyItem,.footnote14,.observance13'))

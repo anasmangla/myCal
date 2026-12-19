@@ -878,3 +878,168 @@ test('Page splits use whole weeks and protected details keep the public room and
     14,
   );
 });
+
+import {
+  exceptionPlan,
+  rebind16,
+  expected16,
+  conflict16,
+  message16,
+} from '../app/static/js/features/month16.js';
+import { exchange16, recalc16, makeup16, shade16 } from '../app/static/js/features/session16.js';
+import { confirmed16, month16, facts16, compare16 } from '../app/static/js/features/output16.js';
+import { faint16 } from '../app/static/js/ui/swatch.js';
+test('Workspace parses local instructions, rejects ambiguous dates and preserves breaks', () => {
+  assert.equal(message16('Move Family Night to July 16 at 6 PM.', '2027-07').time, '18:00');
+  assert.throws(() => message16('Move Family Night to 7/2/27', '2027-07'));
+  assert.throws(() => message16('Move Family Night to February 31', '2027-02'));
+  const [a, b] = expected16({}, '2027-01', {
+    title: 'Camp',
+    weekday: 6,
+    count: 2,
+    decisions: { '2027-01-02': 'Planned break' },
+  });
+  assert.equal(a.status, 'Planned break');
+  assert.equal(b.status, 'Missing');
+});
+test('Weekly skips and cancellations follow calendar dates or meeting numbers', () => {
+  const d = programMonth(),
+    e = d.events[0];
+  Object.assign(e, {
+    startDate: '2027-03-05',
+    endDate: '2027-03-26',
+    recurrenceType: 'weekly',
+    recurrenceWeekdays: ['5'],
+    info: { skip16: { '2027-03-12': 'skip', '2027-03-19': 'cancel' } },
+  });
+  const next = {
+    ...structuredClone(e),
+    startDate: '2027-03-06',
+    endDate: '2027-03-27',
+    recurrenceWeekdays: ['6'],
+  };
+  assert.equal(exceptionPlan(e, next).length, 2);
+  assert.equal(
+    rebind16(e, next, d, () => true),
+    true,
+  );
+  d.events = [next];
+  const rows = makeSchedule(d);
+  assert.equal(rows['2027-03-13']?.length || 0, 0);
+  assert.equal(rows['2027-03-20'][0].cancelled, true);
+  assert.equal(rows['2027-03-27'][0].cancelled || false, false);
+  const back = structuredClone(e),
+    answers = [false, false, true];
+  back.info = structuredClone(next.info);
+  rebind16(next, back, d, () => answers.shift());
+  assert.equal(back.info.skip16['2027-03-20'], 'cancel');
+});
+test('Closures include setup without blocking adjacent rooms', () => {
+  const x = {
+    event: { startTime: '16:10', endTime: '17:00', location: 'Mosque', info: { room: 'Main hall' } },
+  };
+  const c = { room: 'Main hall', start: '13:00', end: '16:00' };
+  assert.equal(conflict16(x, c, { before: 15 }), true);
+  assert.equal(conflict16(x, c, { before: 10 }), false);
+  assert.equal(conflict16(x, { ...c, room: 'Library' }, { before: 15 }), false);
+});
+test('Independent confirmation masks tentative details on public grids and itineraries', () => {
+  const doc = programMonth(),
+    e = doc.events[0];
+  doc.community = true;
+  e.info.roomWait16 = true;
+  let x = makeSchedule(doc)['2027-03-14'][0];
+  assert.match(x.when, /11:00 AM EDT/);
+  assert.doesNotMatch(x.detail, /Library/);
+  assert.match(x.detail, /Room to be announced/);
+  assert.equal(confirmed16(x), false);
+  e.info.roomWait16 = false;
+  e.info.timeWait16 = true;
+  x = makeSchedule(doc)['2027-03-14'][0];
+  assert.equal(x.session.startTime, '');
+  assert.doesNotMatch(x.detail, /11:00/);
+  assert.match(x.detail, /Library/);
+  assert.equal(e.info.program.days[1].start, '11:00');
+});
+test('Shared sessions appear once and day metadata is private by default for hidden sessions', () => {
+  const doc = programMonth(),
+    d = doc.events[0].info.program.days;
+  doc.community = true;
+  Object.assign(d[1], {
+    audience: 'Atfal',
+    also16: ['Nasirat'],
+    window16: { Arrival: { startTime: '09:00', endTime: '09:30' } },
+    phase16: { name: 'Study' },
+  });
+  d[2].phase16 = { name: 'Staff only' };
+  d[2].accent16 = { label: 'Private office' };
+  for (const f of ['All', 'Atfal', 'Nasirat']) {
+    const x = makeSchedule(doc, f)['2027-03-14'][0];
+    assert.equal(x.sessions.length, 1);
+    assert.match(x.windows16[0].when, /EDT/);
+    assert.equal(x.phase16.name, 'Study');
+  }
+  assert.equal(makeSchedule(doc, 'Lajna')['2027-03-14'].length, 0);
+  assert.equal(makeSchedule(doc)['2027-03-15'][0]?.accent16, undefined);
+});
+test('Agenda cards keep fixed rows on the original dates and links guard against cycles and overlaps', () => {
+  const rows = {
+    0: {
+      activity: 'Talk',
+      start: '10:00',
+      end: '11:00',
+      uid16: 'a',
+      more: [
+        { activity: 'Lunch', after16: { id: 'a', gap: 15, duration: 30 } },
+        { activity: 'Pickup', fixed: true, start: '12:00', end: '12:30' },
+      ],
+    },
+    1: { activity: 'Games' },
+  };
+  const swapped = exchange16(rows, 0, 1);
+  assert.equal(swapped[0].activity, 'Games');
+  assert.equal(swapped[0].more[0].activity, 'Pickup');
+  assert.equal(recalc16(swapped, {}).next[1].more[0].start, '11:15');
+  rows[0].end = '11:20';
+  assert.throws(() => recalc16(rows, {}), /Pickup/);
+  rows[0].after16 = { id: 'a', gap: 0, duration: 10 };
+  assert.throws(() => recalc16(rows, {}), /Circular/);
+});
+test('Makeup references follow a second change and keep the cancelled original', () => {
+  const doc = programMonth(),
+    p = doc.events[0].info.program;
+  let id = 0;
+  p.days = makeup16({ 0: { activity: 'Talk', start: '10:00' } }, 0, 0, 1, () => String(++id));
+  assert.match(makeSchedule(doc)['2027-03-13'][0].detail, /Moved to Mar 14/);
+  p.days = makeup16(p.days, 0, 0, 2);
+  const rows = makeSchedule(doc);
+  assert.match(rows['2027-03-13'][0].detail, /Moved to Mar 15/);
+  assert.match(rows['2027-03-15'][0].detail, /Replaces Mar 13/);
+  assert.equal(rows['2027-03-14'].length, 0);
+});
+test('Print colors and month boundaries use independent pattern ink and UTC month arithmetic', () => {
+  assert.equal(faint16({ color: '#006858', pattern: 'dots', patternColor: '#006858', strength: 40 }), true);
+  assert.equal(faint16({ color: '#006858', pattern: 'dots', patternColor: '#ffffff', strength: 45 }), false);
+  assert.notEqual(shade16('#006858', 0), shade16('#006858', 1));
+  assert.equal(month16('2027-12', 1), '2028-01');
+});
+test('File comparison detects missing venues, times and cancellation across agenda and itinerary', () => {
+  const x = {
+    event: { title: 'Talk' },
+    when: '6 PM EDT',
+    location: 'Hall',
+    cancelled: true,
+    seriesKey: 't',
+    occurrenceKey: 't1',
+    occurrenceDate: '2027-07-10',
+  };
+  const rows = { '2027-07-10': [x] },
+    g = [{ targets: [{ key: 't1', day: x.occurrenceDate, fullText: 'Talk' }], inventory: { bands: [] } }];
+  const a = facts16(rows, g),
+    b = facts16(rows, g, [
+      { key: 't', lines16: [{ day: x.occurrenceDate, text: 'Cancelled · 6 PM EDT · Hall' }] },
+    ]);
+  assert.match(compare16(b, a)[0], /Hall/);
+  assert.match(compare16(b, a)[0], /Cancelled/);
+  assert.deepEqual(compare16(a, a), []);
+});

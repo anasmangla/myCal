@@ -1,5 +1,13 @@
 # myCal
 
+## Monthly desktop tools · 211–240
+
+* Workspace compares three dates, saves a private weekly alternative, checks expected events and previews organizer requests. Try “Move Family Night to July 16 at 6 PM in Main hall”. Match each instruction to an exact event title. Review the scope before applying a change. Right-click an entry to pin a private comment. Room closures use setup and cleanup times.
+* Choose Compact or Roomy for the desktop toolbar. More tools holds overflow actions. Hold Alt+R, Alt+T or Alt+A for rooms, times or groups. Use the event editor to add audiences, set pending details and record weekly exceptions.
+* In All sessions, set phases, mark individual dates, swap agendas and add arrival and pickup windows. Timing, groups & makeups links session times and shared audiences. Apply sessions, then save the event. Check the dated itinerary for public instructions.
+* Styles controls pattern ink, meanings and the printer test strip. Print the ruler at actual size. Save spacing with a favorite. Select a legend sample to find affected entries.
+* Export → Page layout & itineraries supports separate page breaks and type sizes, a busy-date agenda, a next-month footer and a bookmarked PDF of saved months. Preview paired files to compare visible times, venues and cancellations. The checks use the rendered entries and verify PDF images against the preview. Inspect any clipping before sharing. Review downloads are watermarked and bypass Files.
+
 ## Monthly desktop tools · 181–210
 
 * Right-click an event and type an action. Escape clears the search. The event count on a busy day opens a list. Drag the Day divider or use Dock left. Use the arrows beside Replies to revisit an editor or proof.

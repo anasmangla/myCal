@@ -1,3 +1,4 @@
+import {rebind16} from '../features/month16.js';
 import { el, esc, close, panel } from './planner.js';
 import { shortDate, shift, clock, today, makeSchedule } from '../features/schedule.js';
 import { ordered, series, validDay } from '../features/planning.js';
@@ -340,8 +341,11 @@ export function bindMonthly15(state, api) {
         btn.onclick = () => {
           if (!api.editable() || (clashes.size && !confirm('Swap despite the possible room overlap?')))
             return;
+          const trial=structuredClone(doc);
+          if(!targets.every(({it,next})=>rebind16(it.event,next,trial)))return;
+          doc.settings.hiddenMeta=trial.settings.hiddenMeta;
           for (const { it, next } of targets) {
-            const e = api.desk.personalize(it);
+            const e = api.desk.personalize(it);if(next.info?.skip16)e.info={...e.info,skip16:next.info.skip16};
             Object.assign(e, {
               startDate: next.startDate,
               endDate: next.endDate,

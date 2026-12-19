@@ -7,7 +7,7 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
     <link rel="stylesheet" href="app/static/css/styles.css">
-  <link rel="stylesheet" href="app/static/css/planner.css?edition=15">
+  <link rel="stylesheet" href="app/static/css/planner.css?edition=16">
   </head>
   <body>
     <main class="app-shell container-fluid">
@@ -153,10 +153,10 @@
     <label class="sport"><input type="checkbox" role="switch" id="nhlToggle"> Buffalo Sabres</label>
     <label class="sport"><input type="checkbox" role="switch" id="nflToggle"> Buffalo Bills</label>
     <div class="scope"><select id="audienceFilter" aria-label="Filter by audience"><option value="All">All audiences</option></select>
-    <button id="saveFilter">Save view</button></div>
+    <button id="saveFilter">Save view</button><select id="lens16" aria-label="Inspect field"><option value="">Normal labels</option><option value="room">Rooms · Alt+R</option><option value="time">Times · Alt+T</option><option value="audience">Groups · Alt+A</option></select><select id="density16" aria-label="Toolbar size"><option value="compact">Compact</option><option value="roomy">Roomy</option></select></div>
   </div>
   <section class="editStrip no-print" aria-label="Monthly editing tools">
-    <button id="reviewBtn"><i class="bi bi-list-check"></i> Review events <span id="reviewCount"></span></button>
+    <button id="month16"><i class="bi bi-columns-gap"></i> Workspace <span id="issues16"></span></button><button id="reviewBtn"><i class="bi bi-list-check"></i> Review events <span id="reviewCount"></span></button>
     <button id="hiddenBtn" hidden></button>
     <button id="planTools"><i class="bi bi-grid"></i> Planning tools</button>
     <button id="preflightBtn"><i class="bi bi-check2-square"></i> Preflight <span id="preflightCount"></span></button>
@@ -165,7 +165,7 @@
     <button id="proofWindow" title="Proof in another window" aria-label="Proof in another window"><i class="bi bi-box-arrow-up-right"></i></button>
     <button id="back15" aria-label="Back to previous place" disabled><i class="bi bi-arrow-left"></i></button><button id="nextPlace15" aria-label="Forward to next place" disabled><i class="bi bi-arrow-right"></i></button><button id="due15" title="Private confirmation deadlines"><i class="bi bi-bell"></i> Replies</button><button id="pin14" title="Pin a day beside the month"><i class="bi bi-layout-sidebar-reverse"></i> Day</button><button id="list14" title="Linked table below the grid"><i class="bi bi-table"></i> Rows</button><button id="resume14" hidden><i class="bi bi-play-circle"></i> Resume</button><button id="twoMonths" title="Compare and move between months"><i class="bi bi-calendar2-range"></i> Two months</button><button id="timeline13" title="Restore one field"><i class="bi bi-clock-history"></i> Edits</button><button id="repeat13Btn" hidden>F4</button><button id="styleDesk"><i class="bi bi-palette"></i> Styles</button><button id="commands" title="Find a command"><i class="bi bi-search"></i> Ctrl K</button>
     <button id="draftResume" hidden>Resume draft</button><button id="revisions" hidden></button><button id="approvalBtn"></button>
-    <div class="editHistory"><button id="stepBack" title="Undo (Ctrl+Z)" disabled><i class="bi bi-arrow-counterclockwise"></i> Undo</button>
+    <button id="other16" aria-expanded="false">More tools ▾</button><div id="overflow16" hidden></div><div class="editHistory"><button id="stepBack" title="Undo (Ctrl+Z)" disabled><i class="bi bi-arrow-counterclockwise"></i> Undo</button>
     <button id="stepForward" title="Redo (Ctrl+Y)" disabled><i class="bi bi-arrow-clockwise"></i> Redo</button></div>
   </section>
   <div id="tray15" class="no-print" hidden></div><div id="dates15" class="no-print" hidden></div><div id="stack15" class="no-print" hidden></div><div class="no-print" id="trace15"></div><section id="contextTools" class="no-print" hidden></section>
@@ -271,6 +271,10 @@
                 <div class="col-md-6"><label class="form-label" for="timing">Without a start time</label><select class="form-select" id="timing"><option value="pending">Time to be announced</option><option value="day">All day</option></select></div>
                 <div class="col-md-5"><label class="form-label" for="location">Location</label> <select id="venuePick" aria-label="Select saved venue"></select><input class="form-control" id="location" maxlength="200"><small id="arrivalInfo"></small></div>
                 <div class="col-md-3"><label class="form-label" for="audience">Audience</label><select class="form-select" id="audience"></select></div>
+<details class="col-12" id="group16"><summary>Additional audiences, confirmations and weekly exceptions</summary>
+<div class="row16" id="also16"></div>
+<div class="row16"><label><input type="checkbox" id="roomWait16"> Venue pending</label><label><input type="checkbox" id="timeWait16"> Time pending</label></div>
+<label for="skip16">Weekly exceptions · one date per line</label><textarea class="form-control" id="skip16" rows="2" placeholder="2027-07-02 skip&#10;2027-07-09 cancel"></textarea></details>
                 <div class="col-md-4"><label class="form-label" for="eventVisibility">Visibility</label><select id="eventVisibility" class="form-select"><option value="public">Community copy</option><option value="private">Private · only me</option></select></div>
                 <input type="hidden" id="recurrenceType" value="none">
                 <details class="col-md-12" id="weeklyOptions"><summary>Repeat weekly</summary>
@@ -361,12 +365,12 @@
     <script type="importmap">
       {
         "imports": {
-          "./app/static/js/data/usa-jamaat-calendar-2027.js": "./app/static/js/data/usa-jamaat-calendar-2027.js?v=20261219-15",
-          "./app/static/js/features/schedule.js": "./app/static/js/features/schedule.js?v=20261219-15",
-          "./app/static/js/ui/publication.js": "./app/static/js/ui/publication.js?v=20261219-15"
+          "./app/static/js/data/usa-jamaat-calendar-2027.js": "./app/static/js/data/usa-jamaat-calendar-2027.js?v=20261219-16",
+          "./app/static/js/features/schedule.js": "./app/static/js/features/schedule.js?v=20261219-16",
+          "./app/static/js/ui/publication.js": "./app/static/js/ui/publication.js?v=20261219-16"
         }
       }
     </script>
-    <script type="module" src="app/static/js/static-app.js?v=20261219-15"></script>
+    <script type="module" src="app/static/js/static-app.js?v=20261219-16"></script>
   </body>
 </html>

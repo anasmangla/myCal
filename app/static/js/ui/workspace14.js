@@ -315,7 +315,7 @@ export function bindWorkspace(state, api) {
       el('unpin14').click();
       return;
     }
-    api.day(day || state.doc.month + '-01');
+    api.day(can(state.activeDate)?state.activeDate:day || state.doc.month + '-01');
   };
   el('list14').onclick = () => {
     if (!table.hidden) {

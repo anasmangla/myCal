@@ -54,7 +54,9 @@ export function transfer(days, i, j, to, copy) {
   return next;
 }
 export function allowedSession(row, e, filter, match) {
-  if (!filter || filter === 'All' || row.audience === 'All') return true;
+  if (!filter || filter === 'All') return true;
+  if(row.also16?.length)return row.audience===filter||row.also16.includes(filter);
+  if(row.audience==='All')return true;
   return row.audience ? row.audience === filter : match(e, filter);
 }
 export function overnightClock(date, s, clock) {
@@ -138,6 +140,7 @@ export function detailsFor(it, pr) {
 }
 export function showSession(it) {
   if (!it.session || it.session.hidden || it.event.info?.cancelled) return false;
+  if(it.sessions?.some(s=>s.reference16))return true;
   if (it.session.dayOff || it.sessions?.some((s) => s.cancelled)) return true;
   if (it.program.layout === 'highlights' && !it.showHighlight) return false;
   return (

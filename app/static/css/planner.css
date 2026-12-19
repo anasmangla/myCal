@@ -4838,3 +4838,290 @@ body.pinned14.dockLeft15:not(.drafting, .checkingMonth) .app-shell {
 .programSample:has(.motifTab) u {
   display: none;
 }
+
+@media screen {
+  .editStrip {
+    position: relative;
+    flex-wrap: nowrap;
+    gap: 5px;
+  }
+  .editStrip button {
+    flex: none;
+    white-space: nowrap;
+    padding: 5px 7px;
+  }
+  .editStrip .editHistory {
+    flex: none;
+    flex-wrap: nowrap;
+  }
+  .editStrip.roomy16 button {
+    font-size: 15px !important;
+    padding: 9px 10px !important;
+  }
+  #overflow16:not([hidden]) {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    min-width: 300px;
+    max-height: 60vh;
+    overflow: auto;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 4px;
+    background: white;
+    border: 1px solid #bed1d9;
+    box-shadow: 0 8px 24px #20384c23;
+    z-index: 1020;
+    border-radius: 10px;
+    padding: 12px;
+  }
+  #month16,
+  #other16,
+  .tabs16 [aria-pressed='true'] {
+    color: #005c50;
+    background: #e3f4ef;
+    border: 1px solid #bdddd5;
+  }
+  #calendarSheet:not(.sizing) .lens16 {
+    font-size: 0 !important;
+    white-space: normal;
+  }
+  #calendarSheet:not(.sizing) .lens16 > * {
+    display: none !important;
+  }
+  #calendarSheet:not(.sizing) .lens16::after {
+    content: attr(data-lens16);
+    font-size: 12px !important;
+    position: static;
+    display: inline;
+  }
+  #calendarSheet:not(.sizing) .commented16 {
+    outline: 2px dashed #bb6b0b;
+  }
+  #calendarSheet:not(.sizing) .trace16 {
+    outline: 3px solid #dd7e00;
+    outline-offset: 1px;
+    z-index: 8;
+  }
+  #group16 summary {
+    font-weight: 600;
+    color: #066456;
+  }
+  .row16,
+  .tabs16 {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex-wrap: wrap;
+    padding: 9px 0;
+  }
+  .tabs16 {
+    border-bottom: 1px solid #d6e1e4;
+    margin-bottom: 14px;
+  }
+  .row16 label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .row16 select,
+  .row16 input {
+    max-width: 240px;
+  }
+  .row16 :is(input, select):not([type='checkbox']),
+  .cols16 input,
+  #body16 select,
+  #text16 {
+    border: 1px solid #b7cbd2;
+    border-radius: 6px;
+    padding: 6px;
+  }
+  #text16 {
+    width: 100%;
+  }
+  .row16 small,
+  .entry16 > * {
+    display: block;
+  }
+  .fill16 {
+    flex: 1;
+    min-width: 160px;
+  }
+  .cols16 {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .cols16 .entry16 {
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    display: block;
+    padding: 10px;
+  }
+  .cols16 .diff16 {
+    border-left: 4px solid #bd6a00;
+    background: #fff7e9;
+  }
+  .cols16 label {
+    display: grid;
+    font-weight: 600;
+    gap: 5px;
+  }
+  .cols16 .empty16 {
+    display: grid;
+    place-items: center;
+    background: #f4f7f9;
+    color: #617583;
+  }
+  .box16 {
+    border: 1px solid #cad9de;
+    border-radius: 10px;
+    padding: 12px;
+    margin: 12px 0;
+  }
+  .box16 h4 {
+    font-size: 16px;
+    color: #005849;
+  }
+  #body16 .box16 select {
+    max-width: 100%;
+  }
+}
+
+.programBand .tick16 {
+  position: absolute !important;
+  top: 0;
+  height: 20px;
+  display: block;
+  padding: 6px 1px 0;
+  font-weight: 700;
+  font-size: 11px !important;
+  line-height: 13px;
+  text-align: center;
+  border-radius: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+.plan16 {
+  width: 100%;
+  font-size: 13px;
+}
+.plan16 #shades16 span {
+  border-radius: 5px;
+  padding: 6px 12px;
+}
+.plan16 :is(select, input) {
+  max-width: 200px;
+}
+.plan16 input[type='number'] {
+  width: 70px;
+}
+.cards16 {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  overflow: auto;
+  padding: 10px 0;
+  max-height: 155px;
+}
+.cards16 button {
+  white-space: pre-wrap;
+  cursor: grab;
+  flex: 0 0 185px;
+  text-align: left;
+  display: block;
+}
+.cards16 b {
+  display: block;
+  color: #006858;
+}
+#cardsResult16 {
+  white-space: pre-wrap;
+}
+.matrix13 .matrixBar {
+  flex-wrap: wrap;
+}
+
+.inset16,
+.next16 {
+  box-sizing: border-box;
+  padding: 5px 8px;
+  border: 1px solid #315675;
+  background: #f1f7fb;
+  color: #16364b;
+  line-height: 1.28;
+  font-size: 12px;
+  border-radius: 5px;
+  flex: none;
+}
+.inset16 {
+  margin: 2px;
+  align-self: start;
+  z-index: 4;
+  min-width: 0;
+}
+.inset16 strong,
+.marker16 {
+  color: #164969;
+  font-size: 13px;
+  font-weight: 700;
+}
+.inset16.below16 {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 4px 0;
+}
+.inset16.below16 .event-chip {
+  flex: 1 1 210px;
+  width: auto;
+  min-width: 0;
+}
+.next16 {
+  font-size: 13px;
+  text-align: center;
+  font-weight: 600;
+  margin: 4px 0;
+}
+.styleLegend [data-match16][role='button'] {
+  cursor: pointer;
+}
+.styleLegend [data-match16][role='button']:hover {
+  outline: 2px solid #cc700c;
+}
+#extras16 {
+  display: grid;
+  gap: 9px;
+  padding: 10px 0;
+  border-bottom: 1px solid #cadbe0;
+  margin-bottom: 8px;
+}
+#extras16 details,
+#extras16 label {
+  font-size: 13px;
+}
+#extras16 select {
+  max-width: 164px;
+}
+#extras16 label,
+#result15 label {
+  display: block;
+}
+#future16,
+#result15 details {
+  max-height: 165px;
+  overflow: auto;
+}
+#sheets15 h4 {
+  margin: 12px 0;
+  font-size: 16px;
+}
+.book16 {
+  padding: 18px;
+}
+.book16 #log16 {
+  padding: 10px 0;
+  color: #164969;
+}
