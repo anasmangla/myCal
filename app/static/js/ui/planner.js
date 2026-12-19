@@ -198,6 +198,12 @@ export function refreshViews(state, api) {
   for (const id of ['grid', 'agenda']) el(id + 'Btn').setAttribute('aria-pressed', String(id === state.mode));
   el('calendarFitWarning').hidden = list;
   el('printFilter').textContent = state.filter === 'All' ? '' : state.filter;
+  document.querySelector('.calendar-sheet .legend span:first-child')?.toggleAttribute(
+    'hidden',
+    !Object.values(state.rows)
+      .flat()
+      .some((entry) => entry.kind === 'Buffalo class'),
+  );
   el('sourceLine').textContent = month.startsWith('2027')
     ? revision
     : month.startsWith('2026')

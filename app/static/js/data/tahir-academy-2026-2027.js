@@ -1,7 +1,7 @@
 import { normalizeEvent } from '../models/event-model.js';
 
 // Dates transcribed from the owner's Buffalo Tahir Academy 2026–2027 flyer.
-// Missing times remain all-day; no weekly recurrence is inferred.
+// Keep 2026 classes and the no-class notices. National dates come from the USA calendar.
 export const TAHIR_ACADEMY_EVENTS = [
   {
     "id": "buffalo-tahir-2026-2027-orientation",
@@ -226,78 +226,6 @@ export const TAHIR_ACADEMY_EVENTS = [
     "color": "#fef3c7"
   },
   {
-    "id": "buffalo-tahir-2026-2027-2027-01-08",
-    "title": "Tahir Academy — Friday Class",
-    "startDate": "2027-01-08",
-    "endDate": "2027-01-08",
-    "location": "Masjid Baitul Majeed",
-    "notes": "Source: Buffalo Tahir Academy 2026–2027 Class Schedule supplied by the calendar owner. Class time not specified.",
-    "color": "#d1fae5"
-  },
-  {
-    "id": "buffalo-tahir-2026-2027-2027-01-10",
-    "title": "Tahir Academy — Sunday Class",
-    "startDate": "2027-01-10",
-    "endDate": "2027-01-10",
-    "location": "Masjid Mahdi",
-    "notes": "Source: Buffalo Tahir Academy 2026–2027 Class Schedule supplied by the calendar owner. Class time not specified.",
-    "color": "#d1fae5"
-  },
-  {
-    "id": "buffalo-tahir-2026-2027-2027-01-15",
-    "title": "Tahir Academy — Friday Class",
-    "startDate": "2027-01-15",
-    "endDate": "2027-01-15",
-    "location": "Masjid Baitul Majeed",
-    "notes": "Source: Buffalo Tahir Academy 2026–2027 Class Schedule supplied by the calendar owner. Class time not specified.",
-    "color": "#d1fae5"
-  },
-  {
-    "id": "buffalo-tahir-2026-2027-2027-01-17",
-    "title": "Tahir Academy — Sunday Class",
-    "startDate": "2027-01-17",
-    "endDate": "2027-01-17",
-    "location": "Masjid Mahdi",
-    "notes": "Source: Buffalo Tahir Academy 2026–2027 Class Schedule supplied by the calendar owner. Class time not specified.",
-    "color": "#d1fae5"
-  },
-  {
-    "id": "buffalo-tahir-2026-2027-2027-01-22",
-    "title": "Tahir Academy — Friday Class",
-    "startDate": "2027-01-22",
-    "endDate": "2027-01-22",
-    "location": "Masjid Baitul Majeed",
-    "notes": "Source: Buffalo Tahir Academy 2026–2027 Class Schedule supplied by the calendar owner. Class time not specified.",
-    "color": "#d1fae5"
-  },
-  {
-    "id": "buffalo-tahir-2026-2027-2027-01-24",
-    "title": "Tahir Academy — Sunday Class",
-    "startDate": "2027-01-24",
-    "endDate": "2027-01-24",
-    "location": "Masjid Mahdi",
-    "notes": "Source: Buffalo Tahir Academy 2026–2027 Class Schedule supplied by the calendar owner. Class time not specified.",
-    "color": "#d1fae5"
-  },
-  {
-    "id": "buffalo-tahir-2026-2027-2027-01-29",
-    "title": "Tahir Academy — Friday Class",
-    "startDate": "2027-01-29",
-    "endDate": "2027-01-29",
-    "location": "Masjid Baitul Majeed",
-    "notes": "Source: Buffalo Tahir Academy 2026–2027 Class Schedule supplied by the calendar owner. Class time not specified.",
-    "color": "#d1fae5"
-  },
-  {
-    "id": "buffalo-tahir-2026-2027-2027-01-31",
-    "title": "Tahir Academy — Sunday Class",
-    "startDate": "2027-01-31",
-    "endDate": "2027-01-31",
-    "location": "Masjid Mahdi",
-    "notes": "Source: Buffalo Tahir Academy 2026–2027 Class Schedule supplied by the calendar owner. Class time not specified.",
-    "color": "#d1fae5"
-  },
-  {
     "id": "buffalo-tahir-2026-2027-ramadhan",
     "title": "Tahir Academy: Ramadhan and Eid-ul-Fitr Break — No Classes",
     "startDate": "2027-02-08",
@@ -306,204 +234,34 @@ export const TAHIR_ACADEMY_EVENTS = [
     "color": "#fef3c7"
   },
   {
-    "id": "buffalo-tahir-2026-2027-2027-03-12",
-    "title": "Tahir Academy — Friday Class",
-    "startDate": "2027-03-12",
-    "endDate": "2027-03-12",
-    "location": "Masjid Baitul Majeed",
-    "notes": "Source: Buffalo Tahir Academy 2026–2027 Class Schedule supplied by the calendar owner. Class time not specified.",
-    "color": "#d1fae5"
-  },
-  {
-    "id": "buffalo-tahir-2026-2027-2027-03-14",
-    "title": "Tahir Academy — Sunday Class",
-    "startDate": "2027-03-14",
-    "endDate": "2027-03-14",
-    "location": "Masjid Mahdi",
-    "notes": "Source: Buffalo Tahir Academy 2026–2027 Class Schedule supplied by the calendar owner. Class time not specified.",
-    "color": "#d1fae5"
-  },
-  {
-    "id": "buffalo-tahir-2026-2027-2027-03-19",
-    "title": "Tahir Academy — Friday Class",
-    "startDate": "2027-03-19",
-    "endDate": "2027-03-19",
-    "location": "Masjid Baitul Majeed",
-    "notes": "Source: Buffalo Tahir Academy 2026–2027 Class Schedule supplied by the calendar owner. Class time not specified.",
-    "color": "#d1fae5"
-  },
-  {
-    "id": "buffalo-tahir-2026-2027-2027-03-21",
-    "title": "Tahir Academy — Sunday Class",
-    "startDate": "2027-03-21",
-    "endDate": "2027-03-21",
-    "location": "Masjid Mahdi",
-    "notes": "Source: Buffalo Tahir Academy 2026–2027 Class Schedule supplied by the calendar owner. Class time not specified.",
-    "color": "#d1fae5"
-  },
-  {
-    "id": "buffalo-tahir-2026-2027-2027-03-26",
-    "title": "Tahir Academy — Friday Class",
-    "startDate": "2027-03-26",
-    "endDate": "2027-03-26",
-    "location": "Masjid Baitul Majeed",
-    "notes": "Source: Buffalo Tahir Academy 2026–2027 Class Schedule supplied by the calendar owner. Class time not specified.",
-    "color": "#d1fae5"
-  },
-  {
-    "id": "buffalo-tahir-2026-2027-2027-03-28",
-    "title": "Tahir Academy — Sunday Class",
-    "startDate": "2027-03-28",
-    "endDate": "2027-03-28",
-    "location": "Masjid Mahdi",
-    "notes": "Source: Buffalo Tahir Academy 2026–2027 Class Schedule supplied by the calendar owner. Class time not specified.",
-    "color": "#d1fae5"
-  },
-  {
-    "id": "buffalo-tahir-2026-2027-2027-04-09",
-    "title": "Tahir Academy — Friday Class",
-    "startDate": "2027-04-09",
-    "endDate": "2027-04-09",
-    "location": "Masjid Baitul Majeed",
-    "notes": "Source: Buffalo Tahir Academy 2026–2027 Class Schedule supplied by the calendar owner. Class time not specified.",
-    "color": "#d1fae5"
-  },
-  {
-    "id": "buffalo-tahir-2026-2027-2027-04-11",
-    "title": "Tahir Academy — Sunday Class",
-    "startDate": "2027-04-11",
-    "endDate": "2027-04-11",
-    "location": "Masjid Mahdi",
-    "notes": "Source: Buffalo Tahir Academy 2026–2027 Class Schedule supplied by the calendar owner. Class time not specified.",
-    "color": "#d1fae5"
-  },
-  {
-    "id": "buffalo-tahir-2026-2027-2027-04-16",
-    "title": "Tahir Academy — Friday Class",
-    "startDate": "2027-04-16",
-    "endDate": "2027-04-16",
-    "location": "Masjid Baitul Majeed",
-    "notes": "Source: Buffalo Tahir Academy 2026–2027 Class Schedule supplied by the calendar owner. Class time not specified.",
-    "color": "#d1fae5"
-  },
-  {
-    "id": "buffalo-tahir-2026-2027-2027-04-18",
-    "title": "Tahir Academy — Sunday Class",
-    "startDate": "2027-04-18",
-    "endDate": "2027-04-18",
-    "location": "Masjid Mahdi",
-    "notes": "Source: Buffalo Tahir Academy 2026–2027 Class Schedule supplied by the calendar owner. Class time not specified.",
-    "color": "#d1fae5"
-  },
-  {
-    "id": "buffalo-tahir-2026-2027-2027-04-23",
-    "title": "Tahir Academy — Friday Class",
-    "startDate": "2027-04-23",
-    "endDate": "2027-04-23",
-    "location": "Masjid Baitul Majeed",
-    "notes": "Source: Buffalo Tahir Academy 2026–2027 Class Schedule supplied by the calendar owner. Class time not specified.",
-    "color": "#d1fae5"
-  },
-  {
-    "id": "buffalo-tahir-2026-2027-2027-04-25",
-    "title": "Tahir Academy — Sunday Class",
-    "startDate": "2027-04-25",
-    "endDate": "2027-04-25",
-    "location": "Masjid Mahdi",
-    "notes": "Source: Buffalo Tahir Academy 2026–2027 Class Schedule supplied by the calendar owner. Class time not specified.",
-    "color": "#d1fae5"
-  },
-  {
-    "id": "buffalo-tahir-2026-2027-2027-05-07",
-    "title": "Tahir Academy — Friday Class",
-    "startDate": "2027-05-07",
-    "endDate": "2027-05-07",
-    "location": "Masjid Baitul Majeed",
-    "notes": "Source: Buffalo Tahir Academy 2026–2027 Class Schedule supplied by the calendar owner. Class time not specified.",
-    "color": "#d1fae5"
-  },
-  {
-    "id": "buffalo-tahir-2026-2027-2027-05-09",
-    "title": "Tahir Academy — Sunday Class",
-    "startDate": "2027-05-09",
-    "endDate": "2027-05-09",
-    "location": "Masjid Mahdi",
-    "notes": "Source: Buffalo Tahir Academy 2026–2027 Class Schedule supplied by the calendar owner. Class time not specified.",
-    "color": "#d1fae5"
-  },
-  {
     "id": "buffalo-tahir-2026-2027-eid-adha",
     "title": "Tahir Academy: Eid-ul-Adha — No Classes",
     "startDate": "2027-05-16",
     "endDate": "2027-05-16",
     "notes": "Source: Buffalo Tahir Academy 2026–2027 Class Schedule supplied by the calendar owner. Listed under Important Dates / No Classes.",
     "color": "#fef3c7"
-  },
-  {
-    "id": "buffalo-tahir-2026-2027-2027-05-21",
-    "title": "Tahir Academy — Friday Class",
-    "startDate": "2027-05-21",
-    "endDate": "2027-05-21",
-    "location": "Masjid Baitul Majeed",
-    "notes": "Source: Buffalo Tahir Academy 2026–2027 Class Schedule supplied by the calendar owner. Class time not specified.",
-    "color": "#d1fae5"
-  },
-  {
-    "id": "buffalo-tahir-2026-2027-2027-05-23",
-    "title": "Tahir Academy — Sunday Class",
-    "startDate": "2027-05-23",
-    "endDate": "2027-05-23",
-    "location": "Masjid Mahdi",
-    "notes": "Source: Buffalo Tahir Academy 2026–2027 Class Schedule supplied by the calendar owner. Class time not specified.",
-    "color": "#d1fae5"
-  },
-  {
-    "id": "buffalo-tahir-2026-2027-2027-05-28",
-    "title": "Tahir Academy — Friday Class",
-    "startDate": "2027-05-28",
-    "endDate": "2027-05-28",
-    "location": "Masjid Baitul Majeed",
-    "notes": "Source: Buffalo Tahir Academy 2026–2027 Class Schedule supplied by the calendar owner. Class time not specified.",
-    "color": "#d1fae5"
-  },
-  {
-    "id": "buffalo-tahir-2026-2027-2027-05-30",
-    "title": "Tahir Academy — Sunday Class",
-    "startDate": "2027-05-30",
-    "endDate": "2027-05-30",
-    "location": "Masjid Mahdi",
-    "notes": "Source: Buffalo Tahir Academy 2026–2027 Class Schedule supplied by the calendar owner. Class time not specified.",
-    "color": "#d1fae5"
-  },
-  {
-    "id": "buffalo-tahir-2026-2027-2027-06-11",
-    "title": "Tahir Academy — Friday Class",
-    "startDate": "2027-06-11",
-    "endDate": "2027-06-11",
-    "location": "Masjid Baitul Majeed",
-    "notes": "Source: Buffalo Tahir Academy 2026–2027 Class Schedule supplied by the calendar owner. Class time not specified.",
-    "color": "#d1fae5"
-  },
-  {
-    "id": "buffalo-tahir-2026-2027-2027-06-13",
-    "title": "Tahir Academy — Sunday Class",
-    "startDate": "2027-06-13",
-    "endDate": "2027-06-13",
-    "location": "Masjid Mahdi",
-    "notes": "Source: Buffalo Tahir Academy 2026–2027 Class Schedule supplied by the calendar owner. Class time not specified.",
-    "color": "#d1fae5"
   }
 ];
 
+// Only the built-in Friday/Sunday classes use these IDs. Leave user events,
+// 2026 classes, national entries and break notices alone, including in old backups.
+export function retireLocalClasses(doc) {
+  const keep = doc.events.filter(e => !/^buffalo-tahir-2026-2027-2027-\d{2}-\d{2}$/.test(e.id));
+  if (keep.length === doc.events.length) return false;
+  doc.events = keep;
+  return true;
+}
+
 export function addTahirAcademySchedule(doc) {
+  const removed = retireLocalClasses(doc);
   const marker = 'buffaloTahirAcademy2026_2027';
   doc.settings ||= {};
-  if (doc.settings[marker]) return false;
+  if (doc.settings[marker]) return removed;
   const monthStart = doc.month + '-01';
   const [year, month] = doc.month.split('-').map(Number);
   const monthEnd = doc.month + '-' + String(new Date(Date.UTC(year, month, 0)).getUTCDate()).padStart(2, '0');
   const relevant = TAHIR_ACADEMY_EVENTS.filter(event => event.startDate <= monthEnd && event.endDate >= monthStart);
-  if (!relevant.length) return false;
+  if (!relevant.length) return removed;
   const ids = new Set(doc.events.map(event => event.id));
   for (const event of relevant) {
     if (ids.has(event.id)) continue;

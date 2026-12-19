@@ -7,7 +7,7 @@ export const zone = 'America/New_York';
 export const revision = 'USA Jama’at schedule · Dec 18, 2026';
 export const changes = [
   'Dec 18, 2026 · National calendar source. December 25 falls on Saturday.',
-  'Dec 18 local edition · 132 national entries after meeting exclusions. Eastern time follows daylight saving. Matching Buffalo classes show their local venue.',
+  'Dec 18 local edition · 132 national entries after meeting exclusions. Eastern time follows daylight saving. The 2027 Tahir Academy dates follow the national schedule. Local Friday and Sunday classes were removed.',
 ];
 export const isAcademy = (e) =>
   e.audience === 'Tahir Academy' || /Tahir Academy/i.test(e.title) || String(e.id).startsWith('buffalo-tahir-');

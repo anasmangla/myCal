@@ -6,6 +6,7 @@ import { exportDocumentJson, parseImportJson } from '../features/import-export.j
 import { weekdayWarning } from '../features/schedule.js';
 import { makeEmptyDocument } from '../core/schema.js';
 import { normalizeEvent } from '../models/event-model.js';
+import { retireLocalClasses } from '../data/tahir-academy-2026-2027.js';
 import { flash } from './toasts.js';
 
 const stats = (doc) =>
@@ -26,6 +27,7 @@ function sanitize(doc) {
     ...doc.settings,
     hiddenMeta: { ...base.settings.hiddenMeta, ...doc.settings?.hiddenMeta },
   };
+  retireLocalClasses(doc);
   doc.attachments ||= {};
   doc.events = doc.events.map((e) => {
     if (
@@ -96,6 +98,7 @@ export function bindRecovery(state, api) {
     try {
       await flushed();
       const documents = [...(await currentMonths()).values()].sort((a, b) => a.month.localeCompare(b.month));
+      documents.forEach(retireLocalClasses);
       downloadText('mycal-all-months.json', JSON.stringify({ format, active: state.doc.month, documents }));
     } catch {
       flash('Could not back up your months. Check that your changes are saved.', 'danger');
@@ -146,6 +149,7 @@ export function bindRecovery(state, api) {
       (b, i) =>
         (b.onclick = () => {
           const doc = docs[i].snapshot;
+          retireLocalClasses(doc);
           panel(
             'Preview saved version',
             preview(doc) +

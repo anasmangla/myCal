@@ -152,7 +152,7 @@ export function syncSports(state, api) {
           ' · ' +
           (n ? n + ' game' + (n === 1 ? '' : 's') : result ? 'No dated games' : 'Checking schedule…'),
         ...pending,
-        result?.offline ? 'Saved schedule' : !result && n ? 'Updating…' : '',
+        result?.offline ? 'Saved schedule · Check team site' : !result && n ? 'Updating…' : '',
       ]
         .filter(Boolean)
         .join(' · ') + ' ↗';

@@ -35,13 +35,42 @@ test('Same events for Pages and Flask, stable IDs, excluded meetings remain abse
     /Sat/,
   );
 });
-test('Buffalo schedule takes precedence, breaks and conflicts survive month boundaries', () => {
+test('Local 2027 classes stay removed on reload and the national schedule remains', () => {
+  let count = 0;
+  for (let m = 1; m <= 12; m++) {
+    const doc = month('2027-' + String(m).padStart(2, '0'));
+    const rows = rangeEvents(doc, 'Tahir Academy');
+    count += rows.filter((e) => e.title === 'Tahir Academy').length;
+    assert.ok(rows.every((e) => !/Baitul Majeed|Masjid Mahdi/i.test(e.location)));
+  }
+  assert.equal(count, 21);
+  assert.ok(month('2026-12').events.some((e) => e.location === 'Masjid Mahdi'));
+  const saved = month('2027-01');
+  saved.settings.buffaloTahirAcademy2026_2027 = true;
+  saved.events.push({ id: 'buffalo-tahir-2026-2027-2027-01-10' }, { id: 'my-own-event' });
+  assert.ok(addTahirAcademySchedule(saved));
+  assert.deepEqual(
+    saved.events.map((e) => e.id),
+    ['my-own-event'],
+  );
+  assert.equal(addTahirAcademySchedule(saved), false);
+});
+test('Breaks and conflicts survive month boundaries', () => {
   const jan = makeSchedule(month('2027-01'));
   assert.equal(
     jan['2027-01-10'].filter((i) => i.kind === 'Buffalo class' || i.kind === 'National schedule').length,
     1,
   );
-  assert.equal(jan['2027-01-31'].find((i) => i.review).review, 'The God Summit');
+  assert.ok(!jan['2027-01-31'].some((i) => i.review));
+  const doc = month('2027-01');
+  doc.events.push({
+    id: 'review',
+    title: 'Local event',
+    startDate: '2027-01-31',
+    endDate: '2027-01-31',
+    recurrenceType: 'none',
+  });
+  assert.equal(makeSchedule(doc)['2027-01-31'].find((i) => i.review).review, 'The God Summit');
   const mar = makeSchedule(month('2027-03'));
   assert.equal(mar['2027-03-01'].find((i) => i.kind === 'No classes').dayNumber, 22);
   assert.equal(mar['2027-03-09'].find((i) => i.title === 'Ramadan').dayNumber, 30);
@@ -69,8 +98,9 @@ test('Range, daily and hidden-date exports respect date boundaries', () => {
 test('Subscription contains only the curated schedule, with one UID per event', () => {
   const file = readFileSync(new URL('../calendar.ics', import.meta.url), 'utf8');
   const ids = [...file.matchAll(/^UID:(.+)$/gm)].map((m) => m[1]);
-  assert.equal(ids.length, 178);
-  assert.equal(new Set(ids).size, 178);
+  assert.equal(ids.length, 159);
+  assert.ok(!ids.some((id) => /^buffalo-tahir-2026-2027-2027-/.test(id)));
+  assert.equal(new Set(ids).size, 159);
   assert.doesNotMatch(file, /national a+mila meeting|Buffalo Bills|Buffalo Sabres/i);
   assert.ok(file.split(/\r?\n/).every((l) => Buffer.byteLength(l) <= 75));
   assert.ok(games.some((row) => row[0] === 'nfl' && row[3] === '2027-01-03' && row[4] === '13:00'));
