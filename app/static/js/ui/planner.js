@@ -36,6 +36,7 @@ const tone = (it) =>
   ] ||
   'mine';
 const warnings = (it) =>
+  (it.cancelled ? '<b class="cancelTag">Cancelled</b> ' : '') +
   (it.isTentative ? '<b class="flag">Tentative</b> ' : '') +
   (it.review ? '<b class="flag">Review</b> ' : '') +
   (it.event.visibility === 'private' ? '<b class="flag">Private</b> ' : '');
@@ -43,7 +44,9 @@ export function decorate(chip, it, bar = '') {
   chip.classList.add(tone(it));
   chip.dataset.key = it.occurrenceKey;
   chip.title = [it.event.title, it.when, it.location, it.notes].filter(Boolean).join('\n');
-  chip.innerHTML = warnings(it) + esc([symbol(it.kind), bar || it.displayText].filter(Boolean).join(' '));
+  chip.innerHTML = warnings(it) + esc([symbol(it.kind), bar || it.gridText || it.displayText].filter(Boolean).join(' '))+
+   (it.urdu?'<span lang="ur" dir="rtl" class="urdu">'+esc(it.urdu)+'</span>':'');
+  if(it.cancelled)chip.classList.add('cancelled');
   if (it.event.league) chip.title = it.event.category + ' · ' + it.when + ' · ' + it.location;
   if (!bar && it.when === 'Time to be announced' && it.event.startDate === it.event.endDate)
     chip.innerHTML += ' <span class="tba">· Time TBA</span>';
@@ -78,7 +81,7 @@ export function paintBars(grid, rows, open, context, drop) {
         decorate(
           btn,
           item,
-          (start < days[col] ? '← ' : '') + labelFor(item.event) + (end > days[last] ? ' →' : ''),
+          (start < days[col] ? '← ' : '') + (item.short||labelFor(item.event)) + (end > days[last] ? ' →' : ''),
         );
         const atPoint = (ev) => {
           const bounds = btn.getBoundingClientRect();
@@ -108,7 +111,7 @@ export function isBar(it) {
   );
 }
 function entry(it) {
-  const name = labelFor(it.event);
+  const name = it.event.title;
   const place = it.location && !it.location.includes('Federal Holiday') ? ' · ' + it.location : '';
   return `<button class="entry ${tone(it)}"><strong>${warnings(it)}${symbol(it.kind)} ${esc(name)}</strong><small>${esc(it.when + place)}${it.seriesSpanDays > 1 ? ' · Day ' + it.dayNumber : ''}</small></button>`;
 }
@@ -147,7 +150,7 @@ export function inspector(it, api, state) {
     .filter((l) => !l.startsWith('Venue:') && l !== e.timeLabel && !l.startsWith('Organizer:'))
     .join('\n');
   panel(
-    labelFor(e),
+    e.title,
     `<div class="eyebrow">${esc(it.kind)} ${warnings(it)}</div>
     <h3>${esc(longDate(day))}</h3>
     <p>${esc(it.when)}${it.seriesSpanDays > 1 ? ' · Day ' + it.dayNumber + ' · ' + esc(dates) : ''}</p>
@@ -158,6 +161,8 @@ export function inspector(it, api, state) {
     <button id="hideItem"><i class="bi bi-eye-slash"></i> ${it.seriesSpanDays > 1 ? 'Hide this date' : it.isUsaJamaat || e.league ? 'Remove from my calendar' : 'Hide'}</button>
     ${it.seriesSpanDays > 1 ? '<button id="hideSeries"><i class="bi bi-calendar-x"></i> Hide series this month</button>' : ''}
     ${it.isUsaJamaat || e.league ? '' : '<button id="removeItem" class="text-danger"><i class="bi bi-trash3"></i> Delete</button>'}</div>
+    <div class="panelActions"><button id="saveTemplate">Save template</button><button id="cancelEvent">${it.cancelled?'Reinstate event':'Mark cancelled'}</button></div>
+    ${e.info?.source?'<p class="notice">Private source · '+esc(e.info.source)+'</p>':''}
     <div class="info"><small>Venue</small>${esc(e.location || 'To be announced')}
     ${maps.map((m) => `<a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.name)} · ${esc(m.address)} ↗</a>`).join('')}
     ${!maps.length && !remote && !e.federalHoliday && !e.league ? `<a href="${directory}" target="_blank" rel="noopener">Find a local mosque ↗</a>` : ''}
@@ -168,6 +173,8 @@ export function inspector(it, api, state) {
     ${review ? `<div class="reviewForm"><h3>Organizer follow-up</h3><label>Reviewer<input id="owner" value="${esc(reminder.owner || '')}" placeholder="Unassigned"></label><label>Next check<input type="date" id="checkDate" value="${esc(reminder.date || '')}"></label><button id="saveReview">Save follow-up</button></div>` : ''}
     <button class="quiet" id="showDay">All events on ${shortDate(day)} →</button>`,
   );
+  el('saveTemplate').onclick=()=>api.template(e);
+  el('cancelEvent').onclick=()=>{close();api.cancelEvent(it)};
   el('showDay').onclick = () => dayInfo(state, day, api);
   el('customize').onclick = () => api.run('edit', it);
   el('moveItem').onclick = () => api.run('move', it);

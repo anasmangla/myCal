@@ -1,6 +1,9 @@
+import { comparison } from './merge.js';
+import { ownerTools } from './owner-tools.js';
 // The Pages mirror remains standalone. Only the Bluehost build can open the owner's data.
 export const hosted = typeof MYCAL_HOSTED !== 'undefined' && MYCAL_HOSTED;
 const byId = (id) => document.getElementById(id);
+const baselines = new Map();
 const months = new Map(),
   known = {},
   dirty = new Map();
@@ -140,6 +143,7 @@ function send() {
     .then((result) => {
       if (result.id !== packet.id) throw Error(loginError);
       Object.assign(known, result.revisions);
+      for (const { doc } of packet.docs) baselines.set(doc.month, structuredClone(doc));
       if (packet.prefs) prefRev = result.prefRev;
       // Don't skip someone else's concurrent save to another month.
       if (result.changes === changes + 1) changes = result.changes;
@@ -162,6 +166,9 @@ async function finish() {
   while (unsent() && !problem && !locked) await send();
   if (problem || unsent()) throw problem || new Error('Please sign in again.');
 }
+export async function waitForServer() {
+  if (hosted) await finish();
+}
 function showAccount() {
   if (locked) return;
   byId('signedAccount').textContent =
@@ -180,6 +187,50 @@ function showAccount() {
   byId('saveUnsent').hidden = !unsent();
   byId('accountStatus').textContent = '';
   byId('changePass').reset();
+  const compare = byId('resolveVersions');
+  compare.hidden = !(problem?.status === 409 && problem.month);
+  dlg.classList.remove('resolving');
+  byId('mergeFields').replaceChildren();
+  compare.onclick = async () => {
+    const k = problem.month;
+    const status = byId('accountStatus');
+    compare.disabled = true;
+    try {
+      const data = await request('open');
+      const current = data.months[k];
+      if (!current)
+        throw Error('The remote month is unavailable. Download pending changes before reopening.');
+      if (current.doc.settings.approved)
+        throw Error('The newer month is approved. Save your pending edits and open the approved copy first.');
+      const local = months.get(k);
+      dlg.classList.add('resolving');
+      status.textContent = 'Review changes to ' + k;
+      comparison(dlg, baselines.get(k), local, current.doc, async (merged) => {
+        if (local !== months.get(k)) throw Error('Your draft changed. Compare edits again.');
+        known[k] = current.revision;
+        baselines.set(k, structuredClone(current.doc));
+        for (const { doc } of packet.docs) if (!dirty.has(doc.month)) dirty.set(doc.month, doc);
+        if (packet.prefs) prefDirty = true;
+        packet = null;
+        problem = null;
+        merged.updatedAt = new Date().toISOString();
+        stageCloud([merged], 'resolve');
+        try {
+          await finish();
+        } catch (e) {
+          showAccount();
+          byId('accountStatus').textContent = e.message;
+          return;
+        }
+        dlg.close();
+        await api.go(page.doc.month);
+      });
+    } catch (e) {
+      status.textContent = e.message;
+    } finally {
+      compare.disabled = false;
+    }
+  };
   if (!dlg.open) dlg.showModal();
 }
 function retry() {
@@ -204,6 +255,7 @@ async function readServer(initial = false) {
   for (const [key, item] of Object.entries(data.months)) {
     known[key] = item.revision;
     months.set(key, item.doc);
+    baselines.set(key, structuredClone(item.doc));
   }
   if (!initial && data.months[page.doc.month]) {
     await api.go(page.doc.month);
@@ -260,7 +312,7 @@ function gate() {
     <button id="closeAccount" class="btn-close float-end" aria-label="Close account"></button>
     <h2 id="accountTitle">Your calendar</h2><strong id="signedAccount"></strong><p id="cloudSummary"></p>
     <div class="panelActions"><button id="retryCloud">Retry save</button><button id="saveUnsent">Download my copy</button><button id="serverReload">Open newer copy</button></div>
-    <p id="accountStatus" role="status"></p>
+    <p id="accountStatus" role="status"></p><button id="resolveVersions" hidden>Compare edits</button><div id="mergeFields"></div>
     <button id="oldMonths">Bring in months from this browser</button>
     <details><summary>Change password</summary>
        <form id="changePass"><label>Current password<input id="currentPass" type="password" required autocomplete="current-password"></label>
@@ -278,6 +330,7 @@ function gate() {
       'afterbegin',
       `<div id="cloudNotice" hidden role="alert" class="no-print"><span id="cloudMessage"></span> <button id="solveCloud">Review</button></div>`,
     );
+  ownerTools(request);
   byId('lastSavedText').onclick = showAccount;
   byId('readCode').onclick = () => byId('codeFile').click();
   byId('codeFile').onchange = async (event) => {
@@ -392,6 +445,7 @@ async function login(setup, expired = false) {
   }
   byId('signError').textContent = '';
   form.hidden = false;
+  byId('recoverToggle').hidden = setup || expired;
   byId('ownerName').focus();
   return new Promise((resolve) => {
     form.onsubmit = async (e) => {
@@ -415,6 +469,7 @@ async function login(setup, expired = false) {
         local = [];
         form.reset();
         form.hidden = true;
+        byId('recoverToggle').hidden = true;
         form.onsubmit = null;
         resolve(bring);
         if (expired) box.close();

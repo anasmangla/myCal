@@ -28,7 +28,7 @@ function addDetailPages(sheet, rows, doc) {
     if (!list.length) continue;
     const n = index.size + 1;
     index.set(date, n);
-    entries += `<section><h3>${n}. ${esc(longDate(date))}</h3>${list.map((it) => `<div>${esc(it.displayText)} ${it.event.startTime ? '' : ' · ' + esc(it.when)}${it.isUsaJamaat && it.location ? ' · ' + esc(it.location) : ''}${it.isTentative ? ' · Tentative' : ''}${it.review ? ' · Review overlap' : ''}</div>`).join('')}</section>`;
+    entries += `<section><h3>${n}. ${esc(longDate(date))}</h3>${list.map((it) => `<div>${it.cancelled?'Cancelled · ':''}${esc(it.displayText)} ${it.event.startTime ? '' : ' · ' + esc(it.when)}${it.isUsaJamaat && it.location ? ' · ' + esc(it.location) : ''}${it.isTentative ? ' · Tentative' : ''}${it.review ? ' · Review overlap' : ''}</div>`).join('')}</section>`;
   }
   sheet.classList.add('numbered');
   sheet.querySelectorAll('.weekband,.event-chip').forEach((b) => b.remove());
@@ -51,6 +51,7 @@ function paperCopy(root) {
   paper.replaceChildren(...Array.from(root.children, (n) => n.cloneNode(true)));
 }
 export function bindPublication(state, api) {
+  api.publicCopy=publicCopy;
   el('communityBtn').onclick = el('exportPDFBtn').onclick = () => communityPreview(state, api, publicCopy);
   // Calendar clients cannot complete the browser challenge on the Anasonix domain.
   const subscription = /^(www\.)?anasonix\.com$/i.test(location.hostname)
@@ -181,7 +182,7 @@ export function bindPublication(state, api) {
       const node = el('proof').firstElementChild;
       try {
         const { blob } = await captureSheet(node);
-        downloadBlob(blob, 'mycal-' + state.doc.month + '.png');
+        downloadBlob(blob, api.edition()+'.png');
       } catch (err) {
         el('privacy').textContent = 'Image could not be created. Try Print / Save PDF.';
       } finally {

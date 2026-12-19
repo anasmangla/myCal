@@ -4,7 +4,7 @@ const mime = 'application/x-mycal-event';
 function highlight(x, y) {
   const dest = document
     .elementsFromPoint(x, y)
-    .find((n) => n.matches('.day-cell[data-in-month="true"], #agenda section[data-day]'));
+    .find((n) => n.matches('#nextDrop, .day-cell[data-in-month="true"], #agenda section[data-day]'));
   if (target !== dest) {
     target?.classList.remove('eventTarget');
     target = dest;
@@ -15,10 +15,10 @@ function reset() {
   active = null;
   target?.classList.remove('eventTarget');
   target = null;
-  document.body.classList.remove('draggingEvent');
+  document.body.classList.remove('draggingEvent','draggingTray');
 }
 function finish() {
-  const date = target?.dataset.date || target?.dataset.day;
+  const date = target?.id==='nextDrop'?'next':target?.dataset.date || target?.dataset.day;
   const captured = active;
   reset();
   if (captured && date && date !== captured.item.occurrenceDate) captured.drop(captured.item, date);
@@ -30,7 +30,7 @@ export function enableEventDrag(button, itemAt, drop) {
   const start = (item) => {
     reset();
     active = { item, drop };
-    document.body.classList.add('draggingEvent');
+    document.body.classList.add('draggingEvent');if(item.parked)document.body.classList.add('draggingTray');
   };
   button.ondragstart = (e) => {
     start(itemAt(e));

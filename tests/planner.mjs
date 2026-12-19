@@ -31,7 +31,12 @@ test('Same events for Pages and Flask, stable IDs, excluded meetings remain abse
     }
   }
   assert.match(
-    weekdayWarning({ title: 'Christmas', weekdayText: 'Fri', startDate: '2027-12-25', endDate: '2027-12-25' }),
+    weekdayWarning({
+      title: 'Christmas',
+      weekdayText: 'Fri',
+      startDate: '2027-12-25',
+      endDate: '2027-12-25',
+    }),
     /Sat/,
   );
 });
@@ -100,7 +105,10 @@ test('Range, daily and hidden-date exports respect date boundaries', () => {
   const jalsa = (daily) => rangeEvents(doc, 'All', daily).filter((e) => e.title.includes('Jalsa Salana USA'));
   assert.equal(jalsa(true).length, 3);
   assert.equal(jalsa(false).length, 1);
-  assert.match(calendarText(jalsa(false), 'June'), /DTSTART;VALUE=DATE:20270625\r\nDTEND;VALUE=DATE:20270628/);
+  assert.match(
+    calendarText(jalsa(false), 'June'),
+    /DTSTART;VALUE=DATE:20270625\r\nDTEND;VALUE=DATE:20270628/,
+  );
   doc.settings.hiddenMeta.usaJamaatOccurrences = ['usa-jamaat-2027-068@2027-06-26'];
   assert.equal(jalsa(false).length, 2);
 });
@@ -114,4 +122,91 @@ test('Subscription contains only the curated schedule, with one UID per event', 
   assert.ok(file.split(/\r?\n/).every((l) => Buffer.byteLength(l) <= 75));
   assert.ok(games.some((row) => row[0] === 'nfl' && row[3] === '2027-01-03' && row[4] === '13:00'));
   assert.equal(games.filter((row) => row[0] === 'nhl' && row[3].startsWith('2027-01-')).length, 15);
+});
+
+import {
+  parseLine,
+  weekdayDates,
+  changesSince,
+  publicList,
+  checks,
+  inherited,
+} from '../app/static/js/features/planning.js';
+import { reconcile } from '../app/static/js/storage/merge.js';
+import { normalizeEvent } from '../app/static/js/models/event-model.js';
+
+test('Desk import validates dates and previews ordinal weekdays across months', () => {
+  assert.deepEqual(parseLine('2/19, 2:30 PM, Friday talk', '2027-01'), {
+    day: '2027-02-19',
+    time: '14:30',
+    title: 'Friday talk',
+    invalid: false,
+  });
+  for (const line of ['2/29 14:45 Invalid', '2/12 25:00 Late', 'No date'])
+    assert.ok(parseLine(line, '2027-01').invalid);
+  assert.deepEqual(weekdayDates('2027-01-01', 0, [1, 3]), [
+    '2027-01-03',
+    '2027-01-17',
+    '2027-02-07',
+    '2027-02-21',
+    '2027-03-07',
+    '2027-03-21',
+  ]);
+  assert.deepEqual(weekdayDates('2027-01-01', 5, [-1], 3), ['2027-01-29', '2027-02-26', '2027-03-26']);
+  assert.deepEqual(
+    inherited({ source: 'page 7', parent: 'other', cancelled: true, log: [], national: 'id' }),
+    { source: 'page 7' },
+  );
+});
+
+test('Preflight includes buffers, transit, duplicates and tray. Release records exclude private material', () => {
+  const doc = month('2027-01'),
+    day = '2027-01-13';
+  doc.settings.showUsaJamaat = false;
+  doc.events = [
+    ['Alpha', '10:00', 'Baitul Majeed'],
+    ['Setup', '11:05', 'Baitul Majeed'],
+    ['Travel', '12:20', 'Masjid Mahdi'],
+    ['Travel', '12:20', 'Masjid Mahdi'],
+    ['Secret', '14:00', ''],
+  ].map(([title, startTime, location], i) =>
+    normalizeEvent({
+      id: String(i),
+      title,
+      startTime,
+      startDate: day,
+      endDate: day,
+      location,
+      info: { room: 'Main', source: 'Private reference' },
+      visibility: i === 4 ? 'private' : 'public',
+    }),
+  );
+  doc.unscheduled = [{ title: 'Off grid' }];
+  const issues = checks(doc, { before: 10, travel: 30 })
+    .map((r) => r.reason)
+    .join('|');
+  for (const expected of ['Room overlap', 'Travel', 'Possible duplicate', 'Needs a date', 'Missing venue'])
+    assert.ok(issues.includes(expected));
+  const old = publicList(doc, 'All');
+  assert.doesNotMatch(JSON.stringify(old), /Secret|Private reference|Off grid/);
+  doc.events[0].startTime = '09:00';
+  doc.events[1].info.cancelled = true;
+  doc.events.splice(2, 1);
+  const kinds = changesSince(old, publicList(doc, 'All')).map((c) => c.kind);
+  assert.deepEqual(kinds, ['Rescheduled', 'Cancelled', 'Removed']);
+});
+
+test('Merge competing event fields and retain independent edits and additions', () => {
+  const base = { events: [{ id: 'a', title: 'Before', location: 'A' }] };
+  const local = {
+    events: [
+      { id: 'a', title: 'Local', location: 'A' },
+      { id: 'b', title: 'Extra' },
+    ],
+  };
+  const remote = { events: [{ id: 'a', title: 'Remote', location: 'B' }] };
+  const { list, doc } = reconcile(base, local, remote, ['mine']);
+  assert.equal(list.length, 1);
+  assert.deepEqual(doc.events, [{ id: 'a', title: 'Local', location: 'B' }, local.events[1]]);
+  assert.equal(reconcile(base, local, remote, ['server']).doc.events[0].title, 'Remote');
 });

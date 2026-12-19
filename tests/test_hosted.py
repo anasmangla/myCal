@@ -97,6 +97,52 @@ class OwnerCalendar(unittest.TestCase):
         self.call("login", username="test.owner", password=updated)
         self.assertEqual(self.call("open")["username"], "test.owner")
 
+    def test_recovery_kit_rotation_and_replay(self):
+        self.call("activate", code=self.code, username="test.owner", newPassword=self.password)
+        old = self.call("kit", password=self.password)["codes"]
+        codes = self.call("kit", password=self.password)["codes"]
+        self.assertEqual(len(set(codes)), 8)
+        self.assertFalse(set(old).intersection(codes))
+        signed_in = self.client
+        self.client = self.browser()
+        new = secrets.token_hex(15)
+        self.call("kit", 401, password=self.password)
+        self.call("recover", 401, username="test.owner", code=old[0], newPassword=new)
+        self.call("recover", username="test.owner", code=codes[0], newPassword=new)
+        self.call("recover", 401, username="test.owner", code=codes[0], newPassword=new)
+        self.call("open", 401)
+        self.client = signed_in
+        self.call("open", 401)
+        self.call("login", username="test.owner", password=new)
+        self.call("logout")
+        self.call("recover", username="test.owner", code=codes[1], newPassword=self.password)
+
+    def test_approval_guards_contents_and_allows_release_log(self):
+        self.call("activate", code=self.code, username="test.owner", newPassword=self.password)
+        month = "2027-01"
+        doc = dict(month=month, docId="test", title="January", events=[], cells={},
+                   settings={"approved": True}, attachments={}, updatedAt="2027-01-01")
+        entry = {"doc": doc, "base": ""}
+
+        def write(reason, status=200):
+            response = self.call("save", status, id=secrets.token_hex(18), docs=[entry], reason=reason)
+            if status == 200:
+                entry["base"] = response["revisions"][month]
+
+        write("lock-month")
+        doc["title"] = "Draft"
+        write("event", 409)
+        doc["settings"]["shared"] = {"number": 1}
+        write("share-edition")
+        doc["settings"]["approved"] = False
+        write("event", 409)
+        write("unlock-month")
+        saved = self.call("open")["months"][month]["doc"]
+        self.assertEqual(saved["title"], "January")
+        self.assertEqual(saved["settings"], doc["settings"])
+        write("event")
+        self.assertEqual(self.call("open")["months"][month]["doc"]["title"], "Draft")
+
     def test_single_use_pin_provisioning(self):
         pin = str(1000 + secrets.randbelow(9000))
         self.call("activate", code=self.code, username="test.owner", newPassword=pin)

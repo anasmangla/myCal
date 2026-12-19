@@ -1,3 +1,4 @@
+import {bindStudio} from '../ui/studio.js';
 import {readPreference,savePreference} from '../storage/cloud.js';
 import { bindEditing } from '../ui/editing.js';
 import { appState as state } from './state.js';
@@ -30,7 +31,11 @@ function notify(message) {
 export function checkpoint(doc, reason) {
   if (!baseline || baseline.docId !== doc.docId) return;
   const old = baseline;
+  const altered=doc.events.find(e=>JSON.stringify(e)!==JSON.stringify(old.events.find(x=>x.id===e.id)))||old.events.find(e=>!doc.events.some(x=>x.id===e.id));
+  const cell=Object.keys({...old.cells,...doc.cells}).find(k=>JSON.stringify(old.cells[k])!==JSON.stringify(doc.cells[k]));
+  state.lastChanged=state.actionDate||altered?.startDate||cell||state.activeDate||'';
   baseline = structuredClone(doc);
+  if(['lock-month','unlock-month','share-edition'].includes(reason)){el('undoBanner').hidden=true;return}
   if (reason === 'undo' || reason === 'redo') return;
   past.push(old);
   if (past.length > 25) past.shift();
@@ -77,6 +82,8 @@ export function checkpoint(doc, reason) {
 }
 
 export function setup(api) {
+  api.resetHistory=remember;
+  api.revertLocked=()=>{if(baseline){state.doc=structuredClone(baseline);api.applyAppearance();api.draw()}flash('Unlock this approved month before editing.','warning')};
   state.mode = 'grid';
   const filter = el('audienceFilter');
   for (const opt of el('audience').options)
@@ -87,18 +94,18 @@ export function setup(api) {
   api.day = (date) => dayInfo(state, date, api);
   api.refresh = () => {
     refreshViews(state, api);
-    api.syncEditButtons();
+    api.syncEditButtons();api.studioRefresh?.();
   };
   api.notice = notify;
   bindEditing(state, api);
   bindRecovery(state, api);
-  bindPublication(state, api);
+  bindPublication(state, api);bindStudio(state,api);
   el('closeSide').onclick = () => el('sidePanel').classList.add('d-none');
   el('dismissUndo').onclick = () => (el('undoBanner').hidden = true);
   const step = (redo) => {
     const from = redo ? future : past,
       to = redo ? past : future;
-    if (!from.length) return;
+    if (!from.length||!api.editable()) return;
     to.push(structuredClone(state.doc));
     state.doc = from.pop();
     state.editingCell = null;

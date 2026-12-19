@@ -107,6 +107,8 @@ function monthsOf(event) {
 
 // A full backup already includes each month's copy of shared events.
 export async function importMonths(months) {
+  const saved=await currentMonths();
+  if(months.some(d=>saved.get(d.month)?.settings.approved))throw Error('Unlock the affected months first.');
   if (hosted)
     return stageCloud(
       months.map((d) => ({ ...d, docId: crypto.randomUUID(), updatedAt: new Date().toISOString() })),
@@ -143,7 +145,7 @@ export async function importMonths(months) {
   });
 }
 
-function projections(doc, latest) {
+export function projections(doc, latest) {
   const previous = latest.get(doc.month);
   const changed = new Map([[doc.month, doc]]);
   const before = new Map((previous?.events || []).map((e) => [e.id, e]));
@@ -171,6 +173,7 @@ function projections(doc, latest) {
       changed.set(key, target);
     }
   }
+  for(const [k] of changed)if(k!==doc.month&&latest.get(k)?.settings.approved)throw Error('Unlock '+k+' before changing the range.');
   return changed;
 }
 // Commit all projections of a range and their recovery points together.

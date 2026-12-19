@@ -87,8 +87,8 @@ if ($action==='logout') {
     }
     reply(['ok'=>true]);
 }
-if (in_array($action,['activate','login','password'],true)) {
-    if ($action==='password' && !$loggedIn) reject('Sign in to change your password.',401);
+if (in_array($action,['activate','login','password','kit','recover'],true)) {
+    if (in_array($action,['password','kit'],true) && !$loggedIn) reject('Sign in to manage this account.',401);
     if ($action==='activate' && $owner) reject('Already set up. Sign in instead.',409);
     $throttle = $dir.'/attempts.json';
     $ip = hash('sha256', $_SERVER['REMOTE_ADDR']);
@@ -98,18 +98,44 @@ if (in_array($action,['activate','login','password'],true)) {
     $name = is_string($input->username??null) ? trim($input->username) : '';
     $ok = $action==='activate'
         ? is_string($input->code??null) && hash_equals(trim(file_get_contents($activation)),hash('sha256',trim($input->code)))
-        : validPassword($input->password??null,$owner) && ($action==='password' ||
+        : validPassword($input->password??null,$owner) && (in_array($action,['password','kit'],true) ||
             ($name!=='' && hash_equals($owner->username??'', $name)));
+    if ($action==='recover') {
+        $code = is_string($input->code??null) ? strtoupper(str_replace(['-', ' '], '', trim($input->code))) : '';
+        $match = false;
+        foreach (($owner->recovery??[]) as $i=>$digest) {
+            if (hash_equals($digest,hash('sha256',$code))) $match = $i;
+        }
+        $ok = $match!==false && $owner && hash_equals($owner->username,$name);
+    }
     if (!$ok) {
         $attempts[] = ['ip'=>$ip, 'at'=>time()];
         storeJSON($throttle,$attempts);
-        reject($action==='activate'?'Check the one-time setup code.':'Check the username and password.',401);
+        reject($action==='activate'?'Check the one-time setup code.':($action==='recover'?'Check the username and unused recovery code.':'Check the username and password.'),401);
     }
     if ($action==='activate' && !preg_match('/^[A-Za-z0-9._-]{3,48}$/D',$name))
         reject('Use 3 to 48 letters, digits, dots, hyphens or underscores for the username.');
+    if ($action==='kit') {
+        $codes=[]; $owner->recovery=[];
+        for ($k=0;$k<8;$k++) {
+            $raw=strtoupper(bin2hex(random_bytes(16)));
+            $codes[]=implode('-',str_split($raw,8));
+            $owner->recovery[]=hash('sha256',$raw);
+        }
+        storeJSON($account,$owner);
+        reply(['codes'=>$codes]);
+    }
+    if ($action==='recover') {
+        $owner->hash=newPassword($input->newPassword??null,false);
+        $owner->epoch=bin2hex(random_bytes(24));
+        array_splice($owner->recovery,$match,1);
+        storeJSON($account,$owner);
+        storeJSON($throttle,[]);
+        reply(['ok'=>true]);
+    }
     if (!$hasCookie && !session_start()) reject('Please enable cookies to sign in.',503);
     if ($action!=='login') {
-        $owner = (object)['username'=>$action==='activate'?$name:$owner->username,
+        $owner = (object)['username'=>$action==='activate'?$name:$owner->username,'recovery'=>$owner->recovery??[],
             'hash'=>newPassword($input->newPassword??null,$action==='activate'),'epoch'=>bin2hex(random_bytes(24))];
         storeJSON($account,$owner);
         if ($action==='activate') @unlink($activation);
@@ -154,11 +180,24 @@ foreach ($input->docs as $entry) {
         || !is_object($doc->attachments??null) || !is_string($doc->updatedAt??null)) reject('Invalid calendar month.');
     if (($book->months->$key[0]??'')!==($entry->base??null))
         reply(['error'=>'A newer version is saved on another device.','month'=>$key],409);
+    if (isset($book->months->$key[0])) {
+        $previous = record($book->months->$key[0])->snapshot;
+        if (!empty($previous->settings->approved)) {
+            // Permit a release record or an explicit unlock. Ignore all other fields.
+            if (($input->reason??'')==='share-edition' && is_object($doc->settings->shared??null)) {
+                $previous->settings->shared=$doc->settings->shared;
+            } elseif (($input->reason??'')==='unlock-month' && ($doc->settings->approved??null)===false) {
+                $previous->settings->approved=false;
+            } else reply(['error'=>'Unlock the approved month first.','month'=>$key],409);
+            $previous->updatedAt=$doc->updatedAt;
+            $doc=$previous;
+        }
+    }
     $staged[$key] = $doc;
 }
 if (isset($input->prefs)) {
     if (($input->prefRev??null)!==$book->prefRev) reject('View preferences changed on another device.',409);
-    if (!is_object($input->prefs) || strlen(json_encode($input->prefs))>1024) reject('Invalid preferences.');
+    if (!is_object($input->prefs) || strlen(json_encode($input->prefs, JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES))>1048576) reject('Invalid preferences.');
     $book->prefs=$input->prefs;
     $book->prefRev++;
 }

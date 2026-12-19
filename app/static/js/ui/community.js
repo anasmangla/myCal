@@ -1,7 +1,47 @@
+import { taggedEdition } from './tagged.js';
+import { series } from '../features/planning.js';
 import { el, esc, panel, close } from './planner.js';
 import { shortDate, makeSchedule } from '../features/schedule.js';
 
-export async function captureSheet(node, scale = 3) {
+function proofChecks(sheet) {
+  const rects = {},
+    low = new Set(),
+    bounds = sheet.getBoundingClientRect();
+  const pct = (v, n) => (v * 100) / n + '%';
+  for (const cell of sheet.querySelectorAll('.day-cell')) {
+    const box = cell.getBoundingClientRect();
+    rects[cell.dataset.date] = {
+      left: pct(box.left - bounds.left, bounds.width),
+      top: pct(box.top - bounds.top, bounds.height),
+      width: pct(box.width, bounds.width),
+      height: pct(box.height, bounds.height),
+    };
+  }
+  const parse = (s) => (s.match(/[0-9.]+/g) || []).map(Number);
+  const blend = (c, b) => b.map((v, i) => v + ((c[i] ?? v) - v) * (c[3] ?? 1));
+  const lum = (color) =>
+    color.reduce((sum, v, i) => {
+      v /= 255;
+      return sum + [0.2126, 0.7152, 0.0722][i] * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+    }, 0);
+  for (const label of sheet.querySelectorAll(
+    '.event-chip,.weekband,.day-number,.cell-note-preview,.cancelTag,.stamp,.legend span,.urdu',
+  )) {
+    if (!label.textContent.trim()) continue;
+    let bg = [255, 255, 255],
+      layers = [];
+    for (let n = label; n && n !== sheet.parentElement; n = n.parentElement)
+      layers.push(parse(getComputedStyle(n).backgroundColor));
+    for (const layer of layers.reverse()) bg = blend(layer, bg);
+    const style = getComputedStyle(label),
+      a = lum(bg),
+      b = lum(blend(parse(style.color), bg));
+    if ((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) < 4.5)
+      low.add(label.textContent.trim().slice(0, 44));
+  }
+  return { rects, low: [...low] };
+}
+export async function captureSheet(node, scale = 3, gray = false) {
   // Render at letter size regardless of the screen width or preview zoom.
   const holder = document.createElement('div');
   holder.style.cssText =
@@ -25,7 +65,14 @@ export async function captureSheet(node, scale = 3) {
           ),
       )
       .map((c) => c.dataset.date);
-    const canvas = await html2canvas(sheet, {
+    for (const band of sheet.querySelectorAll('.weekband')) {
+      if (band.scrollWidth > band.clientWidth + 2 || band.scrollHeight > band.clientHeight + 3) {
+        const day = band.dataset.key?.split('@').pop();
+        if (/^\d{4}-\d\d-\d\d$/.test(day)) clipped.push(day);
+      }
+    }
+    const checks = proofChecks(sheet);
+    let canvas = await html2canvas(sheet, {
       backgroundColor: '#fff',
       scale,
       useCORS: true,
@@ -33,10 +80,19 @@ export async function captureSheet(node, scale = 3) {
       windowWidth: 1300,
       windowHeight: 1000,
     });
+    if (gray) {
+      const mono = document.createElement('canvas');
+      mono.width = canvas.width;
+      mono.height = canvas.height;
+      const ctx = mono.getContext('2d');
+      ctx.filter = 'grayscale(1)';
+      ctx.drawImage(canvas, 0, 0);
+      canvas = mono;
+    }
     const blob = await new Promise((resolve, reject) =>
       canvas.toBlob((b) => (b ? resolve(b) : reject(Error('Export failed'))), 'image/png'),
     );
-    return { blob, clipped };
+    return { blob, clipped, ...checks };
   } finally {
     holder.remove();
   }
@@ -64,7 +120,8 @@ export function communityPreview(state, api, publicCopy) {
   const date = doc.month;
   const images = Object.values(doc.cells).some(
     (c) =>
-      c.visibility !== 'private' && c.attachments?.some((id) => doc.attachments[id]?.visibility !== 'private'),
+      c.visibility !== 'private' &&
+      c.attachments?.some((id) => doc.attachments[id]?.visibility !== 'private'),
   );
   const rows = makeSchedule(publicCopy(doc, false, false), filter);
   const events = Object.values(rows).flat();
@@ -77,12 +134,18 @@ export function communityPreview(state, api, publicCopy) {
       <div><strong>${esc(doc.title)}</strong><small>${count(events)} events · ${esc(filter === 'All' ? 'All audiences' : filter)} · Eastern time</small></div>
       <button class="primary" id="downloadPDF" disabled><i class="bi bi-file-earmark-pdf"></i> Download PDF</button>
       <button id="downloadPNG" disabled><i class="bi bi-image"></i> Download PNG</button>
+      <button id="taggedPDF" title="Calendar grid plus a tagged, selectable agenda" disabled><i class="bi bi-universal-access"></i> Tagged PDF</button>
       <button id="printCopy"><i class="bi bi-printer"></i> Print options</button>
     </div>
     <div class="releaseLine"><span><i class="bi bi-shield-check"></i> Private items excluded</span>
       ${images ? '<label><input type="checkbox" id="copyImages"> Include public images</label>' : ''}
       <button id="reviewCopy">${pending ? pending + ' times TBA · ' : ''}${tentative ? tentative + ' to check · ' : ''}Review events</button>
       <button id="zoomCopy" disabled><i class="bi bi-zoom-in"></i> Enlarge</button></div>
+    <div class="releaseLine editionLine"><strong>${esc(api.edition())}</strong>
+    <label><input type="checkbox" id="bilingual"> English + Urdu</label>
+    <label><input type="checkbox" id="mono"> Grayscale</label>
+    <button id="printLabels">Print titles & Urdu</button>
+    <button id="editionDiff">Changes</button><button id="markShared" disabled title="Download first, then record this edition after distribution">Mark shared</button></div>
     <div id="exportIssue" role="alert" hidden></div>
     <div id="filePreview"><img alt="Community calendar preview" id="outgoingImage" hidden></div>
     <div id="fileStatus" role="status">Preparing the community copy…</div>`,
@@ -97,10 +160,33 @@ export function communityPreview(state, api, publicCopy) {
     png = el('downloadPNG'),
     zoom = el('zoomCopy'),
     opt = el('copyImages');
+  const tag = el('taggedPDF'),
+    mark = el('markShared'),
+    urdu = el('bilingual'),
+    gray = el('mono');
+  let exported = false,
+    copy;
+  el('printLabels').onclick = api.tools.translations;
+  el('editionDiff').onclick = api.differences;
+  mark.onclick = async () => {
+    busy(true);
+    try {
+      if (await api.shared({ bilingual: urdu.checked, gray: gray.checked, images: !!opt?.checked })) {
+        close();
+        api.notice('Shared edition recorded');
+        return;
+      }
+    } catch (e) {
+      status.textContent = 'Check the save status. ' + e.message;
+    }
+    busy(false);
+  };
   let serial = 0,
     objectURL,
     blob;
   const busy = (flag) => {
+    mark.disabled = flag || !exported;
+    urdu.disabled = gray.disabled = tag.disabled = flag;
     pdf.disabled = flag;
     png.disabled = flag;
     zoom.disabled = flag;
@@ -121,6 +207,8 @@ export function communityPreview(state, api, publicCopy) {
   dialog.addEventListener('close', dispose);
   const refresh = async () => {
     const job = ++serial;
+    exported = false;
+    issue.textContent = '';
     busy(true);
     issue.hidden = true;
     img.hidden = true;
@@ -128,10 +216,31 @@ export function communityPreview(state, api, publicCopy) {
     status.textContent = 'Preparing the community copy…';
     try {
       const clean = publicCopy(doc, false, !!opt?.checked);
+      copy = clean;
+      clean.showUrdu = urdu.checked;
+      if (urdu.checked) {
+        const missing = series(makeSchedule(clean, filter)).filter((it) => !it.event.info?.urdu);
+        if (missing.length) {
+          issue.textContent =
+            'Missing approved Urdu for ' +
+            missing.length +
+            (missing.length === 1 ? ' event · ' : ' events, including ') +
+            missing
+              .slice(0, 3)
+              .map((it) => it.event.title)
+              .join(' · ') +
+            '.';
+          issue.hidden = false;
+          urdu.disabled = false;
+          status.textContent =
+            'Choose Print titles & Urdu to add translations or clear English + Urdu for an English copy.';
+          return;
+        }
+      }
       const longNotes = Object.entries(clean.cells)
         .filter(([day, c]) => (c.plainText || '').length > (day.startsWith(date) ? 80 : 180))
         .map(([day]) => day);
-      const result = await captureSheet(api.snapshot(clean));
+      const result = await captureSheet(api.snapshot(clean), 3, gray.checked);
       if (job !== serial || !frame.isConnected) return;
       const warnings = [...new Set([...longNotes, ...result.clipped])].filter(Boolean);
       if (warnings.length) {
@@ -140,6 +249,13 @@ export function communityPreview(state, api, publicCopy) {
           warnings.map(shortDate).join(', ') +
           '. Text may be shortened or crowded. Shorten the entry or choose large print in Print options.';
         issue.hidden = false;
+      }
+      if (result.low.length) {
+        issue.hidden = false;
+        issue.textContent +=
+          ' Check label contrast · ' +
+          result.low.slice(0, 4).join(' / ') +
+          (result.low.length > 4 ? ' and ' + (result.low.length - 4) + ' more.' : '.');
       }
       blob = result.blob;
       objectURL = URL.createObjectURL(blob);
@@ -156,14 +272,18 @@ export function communityPreview(state, api, publicCopy) {
         ' pixels · Send the file to share this exact copy.';
     } catch (e) {
       console.error(e);
+      urdu.disabled = gray.disabled = false;
       if (opt) opt.disabled = false;
       status.textContent = 'Preview unavailable. Try Print options to save a PDF, or retry without images.';
     }
   };
+  urdu.onchange = gray.onchange = refresh;
   if (opt) opt.onchange = refresh;
   zoom.onclick = () => {
     const big = frame.classList.toggle('zoom');
-    zoom.innerHTML = big ? '<i class="bi bi-zoom-out"></i> Fit page' : '<i class="bi bi-zoom-in"></i> Enlarge';
+    zoom.innerHTML = big
+      ? '<i class="bi bi-zoom-out"></i> Fit page'
+      : '<i class="bi bi-zoom-in"></i> Enlarge';
   };
   el('printCopy').onclick = () => {
     const withImages = !!opt?.checked;
@@ -176,17 +296,23 @@ export function communityPreview(state, api, publicCopy) {
     el('reviewBtn').click();
   };
   png.onclick = () => {
-    downloadBlob(blob, 'myCal-' + date + '.png');
+    downloadBlob(blob, api.edition() + '.png');
+    exported = true;
+    mark.disabled = false;
     status.textContent = 'PNG prepared · ' + date;
   };
-  pdf.onclick = async () => {
+  tag.onclick = pdf.onclick = async (ev) => {
+    const tagged = ev.currentTarget === tag;
     busy(true);
     status.textContent = 'Preparing your PDF…';
     try {
-      const file = await pdfFromImage(blob);
+      const file = tagged ? await taggedEdition(blob, copy, filter, api.layout()) : await pdfFromImage(blob);
       if (frame.isConnected && dialog.open) {
-        downloadBlob(file, 'myCal-' + date + '.pdf');
-        status.textContent = 'PDF prepared · ' + date + ' · US Letter, landscape';
+        downloadBlob(file, api.edition() + (tagged ? '-tagged' : '') + '.pdf');
+        exported = true;
+        status.textContent = tagged
+          ? 'Tagged PDF prepared · Grid and selectable agenda'
+          : 'PDF prepared · ' + date + ' · US Letter, landscape';
       }
     } catch {
       status.textContent = 'Could not create the file. Use Print options and choose Save as PDF.';

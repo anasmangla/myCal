@@ -153,6 +153,9 @@ export function bindEditing(state, api) {
   api.run = (action, it, dropDate) => {
     dismiss();
     close();
+    if(action==='template')return api.template(it.event);
+    if(action==='cancel')return api.cancelEvent(it);
+    if(!['details','copy'].includes(action)&&!api.editable())return;
     if (action === 'details') return api.inspect(it);
     if (action === 'note') return api.note(it.occurrenceDate);
     if (action === 'add') return api.add(it.occurrenceDate);
@@ -182,6 +185,8 @@ export function bindEditing(state, api) {
     );
   };
   api.drop = (it, target) => {
+    if(!api.editable())return;
+    if(target==='next')return api.toNext(it);
     if (it.occurrenceDate === target || !target.startsWith(state.doc.month)) return;
     dismiss();
     const others = (state.rows[target] || []).filter((x) => x.seriesKey !== it.seriesKey);
@@ -225,12 +230,14 @@ export function bindEditing(state, api) {
       ${item('duplicate', 'copy', 'Duplicate on a date')}
       ${item('copy', 'clipboard', 'Copy for pasting')}
       ${item('details', 'info-circle', 'View details')}
+      ${item('template','collection','Save as template')}
+      ${item('cancel','calendar-x',it.cancelled?'Reinstate event':'Mark cancelled')}
       <hr>${item('add', 'plus-circle', 'Add another event')}
       ${item('note', 'journal-text', 'Day notes & images')}
       ${!builtin(it) ? item('private', it.event.visibility === 'private' ? 'unlock' : 'lock', it.event.visibility === 'private' ? 'Include in community copy' : 'Make private' + (moreThanOne(it) ? ' · series' : '')) : ''}
       <hr>${!builtin(it) ? item('hide', 'eye-slash', 'Hide from this month') : ''}
       ${item('remove', builtin(it) ? 'eye-slash' : 'trash3', builtin(it) ? 'Remove from my calendar' : 'Delete event')}`;
-    menu.querySelectorAll('[data-act]').forEach((b) => (b.onclick = () => api.run(b.dataset.act, it)));
+    api.pinMenu(menu);menu.querySelectorAll('[data-act]').forEach((b) => (b.onclick = () => api.run(b.dataset.act, it)));
     place(menu, x, y);
   };
   api.dateMenu = (date, x, y) => {
@@ -355,7 +362,7 @@ function reviewMonth(state, api, previous) {
     <select id="reviewFilter" aria-label="Show events"><option value="all">All visible events</option><option value="local">My events</option><option value="pending">Missing times</option><option value="check">Tentative or conflict</option><option value="private">Private</option></select>
     <button id="addReview">${glyph('plus-lg')} Add event</button></div>
     <p id="reviewSummary"></p><div id="reviewList"></div>
-    <footer class="reviewFooter"><button id="bulkHide" disabled>Hide selected</button><button class="primary" id="toProof">${glyph('file-earmark-richtext')} Community copy</button></footer>`,
+    <footer class="reviewFooter"><button id="bulkEdit" disabled>Edit selected</button><button id="bulkHide" disabled>Hide selected</button><button class="primary" id="toProof">${glyph('file-earmark-richtext')} Community copy</button></footer>`,
     true,
   );
   const list = el('reviewList'),
@@ -385,7 +392,7 @@ function reviewMonth(state, api, previous) {
     }
   };
   const update = () => {
-    bulk.disabled = !selected.size;
+    el('bulkEdit').disabled=bulk.disabled = !selected.size;
     bulk.textContent = selected.size ? 'Hide ' + selected.size + ' selected this month' : 'Hide selected';
   };
   const render = () => {
@@ -416,7 +423,7 @@ function reviewMonth(state, api, previous) {
         .map((it, i) => {
           const e = it.event;
           const tag = [
-            it.when,
+            it.cancelled?'Cancelled':'',it.when,
             e.location,
             it.kind,
             e.visibility === 'private' ? 'Private' : '',
@@ -452,7 +459,9 @@ function reviewMonth(state, api, previous) {
       );
     });
   };
+  el('bulkEdit').onclick=()=>api.bulk([...selected]);
   bulk.onclick = () => {
+    if(!api.editable())return;
     if (!selected.size) return;
     for (const it of selected) {
       const [type, key] = hideKey(it, moreThanOne(it));

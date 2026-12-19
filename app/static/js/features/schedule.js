@@ -115,7 +115,11 @@ export function makeSchedule(doc, audience = 'All') {
     map[day] = items.filter((it) => {
       const e = it.isUsaJamaat ? usaJamaatSeriesLookup.get(it.seriesKey) : sources.get(it.sourceEventId);
       if (!e || hidden.has(it.occurrenceKey) || hidden.has(it.seriesKey)) return false;
-      it.event = e;
+      const extra=(it.isUsaJamaat||e.league)?doc.settings.presentation?.[it.seriesKey]:null;
+      it.event = extra?{...e,info:extra}:e;
+      it.urdu=doc.showUrdu?it.event.info?.urdu:'';
+      it.short=it.event.info?.short;
+      it.cancelled=it.event.info?.cancelled;
       it.kind = badge(e);
       it.when = clock(e, day);
       it.review = reserved && !it.isUsaJamaat && !e.league ? reserved.title : '';
@@ -124,6 +128,7 @@ export function makeSchedule(doc, audience = 'All') {
       const title = e.labels?.[offset] || labelFor(e);
       const where = !it.isUsaJamaat && !e.league && e.location ? ' · ' + e.location : '';
       it.displayText = (e.startTime ? it.when + ' · ' : '') + title + where;
+      it.gridText=it.short? (e.startTime?it.when+' · ':'')+it.short : it.displayText;
       it.dayNumber = offset + 1;
       if (localBreak(e)) it.dayNumber = (parseIsoDate(day) - parseIsoDate('2027-02-08')) / 86400000 + 1;
       return audienceMatch(e, audience);

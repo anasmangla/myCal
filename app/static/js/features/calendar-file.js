@@ -50,9 +50,9 @@ export function rangeEvents(doc, audience, daily = false) {
         prior.endDate = day;
         continue;
       }
-      const row = { ...e, startDate: day, endDate: day, id: e.id + '-' + day };
+      const row = { ...e, title:(it.cancelled?'Cancelled · ':'')+e.title, startDate: day, endDate: day, id: e.id + '-' + day };
       if (daily && it.seriesSpanDays > 1)
-        row.title = e.labels?.[it.dayNumber - 1] || `Day ${it.dayNumber} · ${e.title}`;
+        row.title = (it.cancelled?'Cancelled · ':'')+(e.labels?.[it.dayNumber - 1] || `Day ${it.dayNumber} · ${e.title}`);
       if (it.review) row.notes = 'Review overlap with ' + it.review + '\n' + (row.notes || '');
       rows.push(row);
       tail.set(it.seriesKey, row);

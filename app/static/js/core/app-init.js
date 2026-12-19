@@ -1,3 +1,4 @@
+import {nationalFields,inherited} from '../features/planning.js';
 import {hosted,startCloud} from '../storage/cloud.js';
 import {originalMonths} from '../storage/indexeddb.js';
 import {syncSports} from '../features/sports.js';
@@ -831,6 +832,7 @@ function usaJamaatOverrideDraft({ occurrenceDate, seriesKey, occurrenceKey, scop
     ? (source.endDate > end ? end : source.endDate)
     : occurrenceDate;
   return {
+    info:{...appState.doc.settings.presentation?.[seriesKey],national:seriesKey,base:nationalFields(source),origin:seriesKey},
     title: source?.title || 'USA Jamaat event',
     startDate,
     endDate,
@@ -973,7 +975,7 @@ function moveEvent(eventId, targetDate, anchorDate, moveMode) {
   };
   const index = appState.doc.events.findIndex((item) => item.id === eventId);
   if (index < 0) return;
-  appState.doc.events[index] = updated;
+  api.shiftLinked(existing,updated);appState.doc.events[index] = updated;
   schedulePersist(appState.doc, 'event-move', setLastSaved);
   rerender();
 }
@@ -1085,11 +1087,15 @@ function deleteUserEvent(eventId, occurrenceDate = '', deleteMode='single') {
 
 function setLastSaved(ts) {appState.lastSavedAt=ts; showSaved()}
 function schedulePersist(doc,reason,cb){
+  if(doc.settings.approved && reason!=='lock-month' && reason!=='share-edition'){
+    api.revertLocked();return;
+  }
   checkpoint(doc,reason);
   queueSave(doc,reason,cb);
 }
 
 function openEventModal(payload) {
+  if(!api.editable())return;
   const builtinOverride = typeof payload === 'object' ? (payload?.builtinOverride || null) : null;
   const requestedOccurrenceDate = typeof payload === 'object'
     ? (payload.occurrenceDate || payload.occurrence_date || '')
@@ -1141,6 +1147,8 @@ function openEventModal(payload) {
   if(payload.copy)setEventScopeBanner('This is a new event. The original stays in place.');
   el('deleteEventBtn').dataset.scope=payload.scope||'all';
   el('deleteEventBtn').textContent=supportsScopedAction(sourceEvent,occurrenceDate)?'Delete entire series':'Delete event';
+  api.eventExtras(modalEvent,payload.copy);
+  el('eventForm').dataset.park=payload.parkId||'';
   eventModal.show();
 }
 
@@ -1198,6 +1206,7 @@ function empty(key){
   return createDocumentForView({year,month,docId:uuid()});
 }
 function seed(doc){
+  if(doc.settings.approved)return false;
   const ta=addTahirAcademySchedule(doc);
   const quran=addQuranClassSchedule(doc);
   return ta || quran;
@@ -1208,7 +1217,7 @@ async function loadOrCreateDoc(year,month) {
   const legacy=hosted?null:localStorage.getItem(LEGACY_STORAGE_KEY);
   const doc=saved || (legacy && !getMeta().migrationDone ?
     migrateLegacyState({legacyRaw:legacy,month:key,docId:uuid(),title:browserTabTitle(year,month)}) : empty(key));
-  if(seed(doc)||!saved)await persistDocument(doc,saved?'local schedule':'initial');
+  if(!doc.settings.approved&&(seed(doc)||!saved))await persistDocument(doc,saved?'local schedule':'initial');
   return doc;
 }
 let navId=0;
@@ -1219,7 +1228,7 @@ async function go(key){
     await flushed();
     const next=await loadOrCreateDoc(year,month);
     if(id!==navId)return;
-    appState.doc=next;
+    appState.lastChanged='';appState.doc=next;
     appState.view={year,month};
     appState.activeDate=null; appState.editingCell=null;
     el('sidePanel').classList.add('d-none');
@@ -1247,7 +1256,7 @@ function snapshot(doc){
     sheet.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));
     sheet.removeAttribute('id');
     sheet.classList.remove('sizing');
-    sheet.classList.add('copy');
+    sheet.classList.add('copy');api.brandSheet?.(sheet);
     sheet.inert=true;
     return sheet;
   }finally{
@@ -1267,7 +1276,7 @@ const api={
   markHidden:ensureHiddenDate,
   editNotes:e=>(e?.notes||'').split('\n').filter(line=>!e.source||line!==e.timeLabel&&!line.startsWith('Venue:')).join('\n'),
   original(it,scope){
-    if(it.event.league)return {...it.event,id:'',builtinOverride:{sourceType:'sports',hideKey:it.occurrenceKey,hideType:'personal',message:'Your edit replaces the game in this month only.'}};
+    if(it.event.league)return {...it.event,id:'',info:{...it.event.info,origin:it.seriesKey},builtinOverride:{sourceType:'sports',hideKey:it.occurrenceKey,hideType:'personal',message:'Your edit replaces the game in this month only.'}};
     return usaJamaatOverrideDraft({...it,scope});
   },
   edit(it,scope){
@@ -1280,7 +1289,7 @@ const api={
     const whole=scope==='all';
     const startDate=whole?shiftIsoDate(src.startDate,shift):target;
     const endDate=whole?shiftIsoDate(src.endDate,shift):target;
-    const copy=normalizeEvent({...src,id:uuid(),startDate,endDate,
+    const copy=normalizeEvent({...src,info:inherited(src.info),id:uuid(),startDate,endDate,
       title:!whole && src.labels?.[it.dayNumber-1] || src.title,
       notes:api.editNotes(src),timePending:it.when==='Time to be announced',
       recurrenceType:whole?src.recurrenceType:'none',
@@ -1315,7 +1324,11 @@ const api={
   },
   save(reason){schedulePersist(appState.doc,reason,setLastSaved);rerender()},
   async replace(source,reason){
+    if(!api.editable())return;
     const doc=structuredClone(source);
+    // Restoring an older draft does not roll back the last distributed edition.
+    if(doc.month===appState.doc.month&&appState.doc.settings.shared)
+      doc.settings.shared=structuredClone(appState.doc.settings.shared);
     doc.docId=uuid();
     try{
       await flushed();
@@ -1356,7 +1369,9 @@ function bindMainUI() {
     const builtinOverride = builtinEditState();
     const isBuiltinOverride = Boolean(builtinOverride.sourceType && builtinOverride.hideType && builtinOverride.hideKey);
     const original=appState.doc.events.find(e=>e.id===el('eventId').value);
+    if(!api.editable())return;
     const payload = normalizeEvent({
+      info:api.readExtras(),
       labels:original?.title===el('title').value.trim()?original.labels:{},
       id: document.getElementById('eventId').value || uuid(),
       title: document.getElementById('title').value.trim(),
@@ -1398,10 +1413,12 @@ function bindMainUI() {
         appState.doc.events.push({ ...payload, id: uuid() });
       } else {
         const idx = appState.doc.events.findIndex((e) => e.id === payload.id);
-        if (idx >= 0) appState.doc.events[idx] = payload;
+        if (idx >= 0) {api.shiftLinked(original,payload);appState.doc.events[idx] = payload;}
         else appState.doc.events.push(payload);
       }
     }
+    const trayId=el('eventForm').dataset.park;
+    if(trayId)appState.doc.unscheduled=appState.doc.unscheduled.filter(e=>e.id!==trayId);
     schedulePersist(appState.doc, isBuiltinOverride ? 'event-builtin-override' : 'event', setLastSaved);
     resetEventScopeState();
     eventModal.hide();

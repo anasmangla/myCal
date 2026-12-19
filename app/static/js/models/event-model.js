@@ -4,6 +4,7 @@ export function normalizeEvent(event) {
   const startTime = event.startTime || event.start_time || '';
   return {
     id: event.id,
+    info: event.info && typeof event.info==='object' ? structuredClone(event.info) : {},
     title: event.title || '',
     startDate: event.startDate || event.start_date,
     endDate: event.endDate || event.end_date,
