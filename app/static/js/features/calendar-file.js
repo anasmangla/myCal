@@ -1,3 +1,4 @@
+import {expandDay} from './program.js';
 import {
   makeSchedule,
   instant,
@@ -37,11 +38,11 @@ export function rangeEvents(doc, audience, daily = false) {
     tail = new Map();
   const map = makeSchedule({...doc,community:doc.community!==false}, audience);
   for (const day of Object.keys(map).sort())
-    for (const it of map[day]) {
+    for (const it of map[day].flatMap(expandDay)) {
       const e = it.session ? {...it.event,...it.session,allDay:!it.session.startTime} : it.event,
         prior = tail.get(it.seriesKey);
       if (
-        !daily &&
+        !daily && !it.continuous &&
         !Object.keys(e.info?.program?.days || {}).length &&
         !Object.keys(e.labels || {}).length &&
         prior &&
@@ -52,7 +53,11 @@ export function rangeEvents(doc, audience, daily = false) {
         prior.endDate = day;
         continue;
       }
-      const row = { ...e, title:(it.cancelled?'Cancelled · ':'')+e.title, startDate: day, endDate: day, id: e.id + '-' + day };
+      const row = { ...e, title:(it.cancelled?'Cancelled · ':'')+e.title, startDate: day, endDate: day, id: e.id + '-' + day+(it.sessionId?'-s'+it.sessionId:'') };
+      if(it.continuous&&!daily&&!it.sessionId&&it.event.startTime&&it.event.endTime&&it.event.startDate.startsWith(doc.month)&&it.event.endDate.startsWith(doc.month)&&!Object.keys(it.event.info.program.days||{}).length){
+         if(day!==it.event.startDate)continue;
+         Object.assign(row,{title:(it.cancelled?'Cancelled · ':'')+it.event.title,endDate:it.event.endDate,endTime:it.event.endTime});
+      }
       if (daily && it.seriesSpanDays > 1&&!it.session?.hidden)
         row.title = (it.cancelled?'Cancelled · ':'')+(e.labels?.[it.dayNumber - 1] || `Day ${it.dayNumber} · ${e.title}`);
       if (it.review) row.notes = 'Review overlap with ' + it.review + '\n' + (row.notes || '');

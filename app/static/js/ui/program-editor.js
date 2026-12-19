@@ -1,3 +1,5 @@
+import { currentMonths } from '../storage/indexeddb.js';
+import { extraInputs, fillRows, mapping, remap, schedules } from './session-tools.js';
 import { el, esc, panel, close } from './planner.js';
 import { shortDate, shift } from '../features/schedule.js';
 import {
@@ -52,11 +54,32 @@ function picker(root, event, focus, inline = false) {
   let page = Math.max(0, Math.floor(offsetOf(first, focus || first) / 5) || 0),
     expanded = data.layout !== 'banner',
     touched = !!event.info?.program;
-  let base = 0;
+  let base = 0,
+    pending = false,
+    anchor = first,
+    keepLength = false;
   const q = (s) => root.querySelector(s);
   function render() {
     const count = offsetOf(first, last) + 1;
-    root.hidden = !(count > 1 && count <= 3661);
+    root.hidden = !((count > 1 || data.single || pending) && count <= 3661);
+    if (pending) {
+      const src = schedules(days, labels);
+      root.innerHTML =
+        mapping(anchor, first, last, src, keepLength) +
+        '<button type="button" class="applyMap">Apply session dates</button>';
+      const readMap = remap(root, anchor, first, last, src);
+      q('.applyMap').onclick = () => {
+        const next = readMap();
+        if (!next) return;
+        days = next;
+        labels = {};
+        pending = false;
+        anchor = first;
+        data.single = count === 1;
+        render();
+      };
+      return;
+    }
     if (root.hidden) return;
     page = Math.min(page, Math.floor((count - 1) / 5));
     const at = page * 5,
@@ -66,6 +89,8 @@ function picker(root, event, focus, inline = false) {
     <div class="programLine"><b>Multi-day layout</b><span>${count} days</span></div>
     <div class="layoutChoices">${layouts.map((k, i) => `<button type="button" data-layout="${k}" aria-pressed="${i === index}"><i class="bi bi-${['calendar-range', 'calendar-week', 'list-ol'][i]}"></i>${names[i]}</button>`).join('')}</div>
     <p>${notes[index]}</p>
+    <label class="programLine">Timing<select class="timingMode"><option value="daily">Daily hours</option><option value="continuous" ${data.timing === 'continuous' ? 'selected' : ''}>Continuous · arrival to departure</option></select></label>
+    ${data.timing === 'continuous' ? '<p>Enter arrival and departure in the main time fields. Use Daily schedule or Numbered key to print times.</p>' : ''}
     <div class="programLine"><b>Color &amp; pattern</b><span>${theme[1]}</span></div>
     <div class="themeChoices">${themes.map((t) => `<button type="button" data-theme="${t[0]}" aria-pressed="${t === theme}" title="${t[1]} · ${t[4]}">${swatch(t, t[4])}${t[1]}</button>`).join('')}</div>
     <div class="programLine sampleLine"><span class="programSample motif-${data.pattern}" style="--programColor:${theme[2]}"><u></u><b></b></span><select aria-label="Banner pattern" class="patternChoice">${patterns.map((v, i) => `<option value="${v}" ${v === data.pattern ? 'selected' : ''}>${['Solid', 'Stripes', 'Dots', 'Double line'][i]}</option>`).join('')}</select></div>
@@ -78,9 +103,9 @@ function picker(root, event, focus, inline = false) {
         date = shift(first, i);
       const check = (key, title) =>
         `<label><input data-offset="${i}" data-prop="${key}" type="checkbox" ${d[key] ? 'checked' : ''} aria-label="${title} for ${dateLabel(date)}">${title}</label>`;
-      return `<div class="sessionRow" data-session="${date}"><div class="programLine"><strong>${dateLabel(date)}</strong>${check('private', 'Private')}${check('cancelled', 'Cancelled')}</div>
-      <div class="sessionInputs">${field(i, 'activity', 'Activity', d.activity ?? labels[i + base] ?? '', 'maxlength="120"')}${field(i, 'venue', 'Venue', d.venue, 'maxlength="150"')}
-       <label>Start ${field(i, 'start', 'Start', d.start, 'type="time"')}</label><label>End ${field(i, 'end', 'End', d.end, 'type="time"')}</label></div></div>`;
+      return `<div class="sessionRow" data-session="${date}"><div class="programLine"><strong>${dateLabel(date)}</strong>${check('gap', 'Break')}${check('private', 'Private')}${check('cancelled', d.more?.length ? 'Cancel day' : 'Cancelled')}</div>
+      ${d.more?.length ? check('sessionCancelled', 'Cancel first session') : ''}<div class="sessionInputs">${field(i, 'activity', 'Activity', d.activity ?? labels[i + base] ?? '', 'maxlength="120"')}${field(i, 'venue', 'Venue', d.venue, 'maxlength="150"')}
+       <label>Start ${field(i, 'start', 'Start', d.start, 'type="time"')}</label><label>End ${field(i, 'end', 'End', d.end, 'type="time"')}</label></div>${extraInputs(d, i, field)}</div>`;
     }).join('')}</div></details></div>`;
     sample();
     q('details').ontoggle = (e) => {
@@ -107,16 +132,50 @@ function picker(root, event, focus, inline = false) {
       expanded = layout !== 'banner';
       touched = true;
     } else if (theme) {
+      data.resetPaint = true;
+      data.styled = true;
       data.theme = theme;
       data.pattern = themes.find((t) => t[0] === theme)[4];
       touched = true;
-    } else if (step) page += +step;
+    } else if (b.hasAttribute('data-add')) {
+      const d = (days[b.dataset.add] ??= {});
+      (d.more ??= []).push({});
+      expanded = true;
+      touched = true;
+      if (data.layout === 'banner') data.layout = 'daily';
+    } else if (b.hasAttribute('data-remove')) {
+      const d = days[b.dataset.remove];
+      d.more.splice(+b.closest('[data-extra]').dataset.extra, 1);
+      if (!d.more.length) delete d.more;
+    } else if (b.hasAttribute('data-fill'))
+      return fillRows(
+        root,
+        first,
+        offsetOf(first, last) + 1,
+        schedules(days, labels),
+        +b.dataset.fill,
+        (rows) => {
+          days = rows;
+          labels = {};
+          render();
+        },
+      );
+    else if (step) page += +step;
     else return;
     render();
     if (step) q('.programDetails').scrollIntoView({ block: 'nearest' });
   };
   root.oninput = ({ target: t }) => {
-    if (t.matches('select')) {
+    if (t.matches('.timingMode')) {
+      data.timing = t.value;
+      touched = true;
+      if (data.timing === 'continuous' && data.layout === 'banner') data.layout = 'daily';
+      render();
+      return;
+    }
+    if (t.matches('.patternChoice')) {
+      data.resetPaint = true;
+      data.styled = true;
       data.pattern = t.value;
       touched = true;
       q('.programSample').className = 'programSample motif-' + t.value;
@@ -125,29 +184,43 @@ function picker(root, event, focus, inline = false) {
     const { offset, prop } = t.dataset;
     if (!prop) return;
     const k = +offset + base,
-      d = (days[k] ??= {}),
+      day = (days[k] ??= {}),
+      extra = t.closest('[data-extra]'),
+      d = extra ? day.more[extra.dataset.extra] : day,
       v = t.type === 'checkbox' ? t.checked : t.value.trim();
     if (v) d[prop] = v;
     else delete d[prop];
-    if (prop === 'activity') delete labels[k];
-    if (!Object.keys(d).length) delete days[k];
+    if (!extra && prop === 'activity') delete labels[k];
+    if (!Object.keys(day).length) delete days[k];
   };
   function dates(a, b, weekly, lock, timed) {
-    if (weekly || !a || !b || b <= a) {
+    if (weekly || !a || !b || b < a) {
       root.hidden = true;
       return;
     }
-    if (!lock && first && a !== first) base += offsetOf(first, a);
+    if (!anchor) anchor = a;
+    if (first !== a || last !== b) {
+      keepLength = lock;
+      pending = !!Object.keys(schedules(days, labels)).length;
+      if (!pending) anchor = a;
+    }
     if (!touched && timed) data.layout = 'daily';
     first = a;
     last = b;
     render();
   }
   function read(startTime) {
+    if (pending) return { error: 'Apply the reviewed session dates first.' };
     const n = offsetOf(first, last);
     const rows = sliceItems(days, base, base + n);
     for (const [i, d] of Object.entries(rows)) {
-      if (!d.cancelled && d.end && (!(d.start || startTime) || d.end <= (d.start || startTime))) {
+      if (
+        !d.gap &&
+        !d.cancelled &&
+        [d, ...(d.more || [])].some(
+          (x) => !x.cancelled && x.end && (!(x.start || startTime) || x.end <= (x.start || startTime)),
+        )
+      ) {
         expanded = true;
         page = Math.floor(+i / 5);
         render();
@@ -155,17 +228,20 @@ function picker(root, event, focus, inline = false) {
         return { error: dateLabel(shift(first, +i)) + ' needs a start time and a later end time.' };
       }
     }
-    const program = { ...data, days: rows };
+    if (Object.values(rows).filter((d) => d.gap).length === n + 1)
+      return { error: 'Keep at least one scheduled date.' };
+    const program = { ...data, single: n === 0, days: rows };
     return { program, labels: sliceItems(labels, base, base + n) };
   }
   render();
-  return { dates, read, sample };
+  return { dates, read, sample, draft: () => ({ program: { ...data, days }, labels, anchor }) };
 }
 
 export function bindPrograms(state, api) {
   const form = el('eventForm');
   el('lengthLock').insertAdjacentHTML('afterend', '<div class="col-12" id="programEdit" hidden></div>');
   let active;
+  api.draftProgram = () => active?.draft();
   api.startProgram = (e, date) => {
     active = picker(el('programEdit'), e, date, true);
     sync();
@@ -187,7 +263,12 @@ export function bindPrograms(state, api) {
   api.readProgram = () => (el('programEdit').hidden ? {} : active.read(el('startTime').value));
   const commit = (it, program, msg) => {
     if (!api.editable()) return;
-    api.desk.eventInfo(it, { program });
+    const patch = { program };
+    if (program.resetPaint) {
+      patch.paint = null;
+      delete program.resetPaint;
+    }
+    api.desk.eventInfo(it, patch);
     state.actionDate = it.occurrenceDate;
     close();
     api.save('event-program');
@@ -238,6 +319,7 @@ export function bindPrograms(state, api) {
     const start = side === 'start' ? date : e.startDate,
       end = side === 'end' ? date : e.endDate;
     if (start > end || (start === e.startDate && end === e.endDate)) return;
+    const originalDays = schedules(programFor(e).days, e.labels);
     const trimmed = Object.keys(e.info?.program?.days || {}).filter(
       (i) => +i < offsetOf(e.startDate, start) || +i > offsetOf(e.startDate, end),
     ).length;
@@ -246,11 +328,35 @@ export function bindPrograms(state, api) {
       'Resize event',
       `<h3>${esc(e.title)}</h3><p>${dateLabel(e.startDate)} – ${dateLabel(e.endDate)}</p>
       <p class="rangeDates">${dateLabel(start)}${span > 1 ? ' – ' + dateLabel(end) : ''} · ${span} ${span > 1 ? 'days' : 'day'}</p>
-      <p>Dates that stay in the range keep their details.${trimmed ? ' This removes ' + trimmed + ' customized day(s).' : ''}${it.isUsaJamaat ? ' This creates a local copy for this month.' : ''}</p>
-      <div class="panelActions"><button id="cancelSize">Cancel</button><button class="primary" id="applySize">Apply dates</button></div>`,
+      <p>Dates that stay in the range keep their details.${trimmed ? ' Please review ' + trimmed + ' customized day(s).' : ''}${it.isUsaJamaat ? ' This creates a local copy for this month.' : ''}</p>
+      <div class="panelActions"></div>${mapping(e.startDate, start, end, originalDays)}<p id="lockResize" role="alert"></p><div class="panelActions"><button id="cancelSize">Cancel</button><button class="primary" id="applySize">Apply dates</button></div>`,
     );
     el('cancelSize').onclick = close;
-    el('applySize').onclick = () => {
+    const readMap = remap(el('plannerDialog'), e.startDate, start, end, originalDays);
+    const checkLocks = async () => {
+      const months = await currentMonths();
+      const locked = [...months].filter(
+        ([m, d]) =>
+          m !== state.doc.month &&
+          d.settings.approved &&
+          m <= (end > e.endDate ? end : e.endDate).slice(0, 7) &&
+          m >= (start < e.startDate ? start : e.startDate).slice(0, 7),
+      );
+      if (locked.length && el('lockResize'))
+        el('lockResize').textContent =
+          'Approved · ' +
+          locked.map((x) => x[0]).join(', ') +
+          (state.doc.workingOn ? ' · A separate correction will be created.' : ' · Unlock before resizing.');
+      return locked.length && !state.doc.workingOn;
+    };
+    checkLocks();
+    el('applySize').onclick = async () => {
+      const changed = readMap();
+      if (!changed || (await checkLocks()) || !el('applySize')) return;
+      if (Object.values(changed).filter((d) => d.gap).length === span) {
+        el('lockResize').textContent = 'Keep one scheduled date.';
+        return;
+      }
       if (!api.editable()) return;
       const source = api.desk.personalize(it);
       if (!source) return;
@@ -261,6 +367,18 @@ export function bindPrograms(state, api) {
         labels: sliceItems(source.labels, offsetOf(source.startDate, start), offsetOf(source.startDate, end)),
       };
       if (span > 1) next.info = sliceInfo(source, start, end);
+      if (Object.keys(originalDays).length) {
+        next.info = { ...source.info, program: { ...programFor(e), days: changed, single: span === 1 } };
+        next.labels = {};
+        if (span === 1)
+          Object.assign(next, {
+            title: source.title,
+            startTime: source.startTime,
+            endTime: source.endTime,
+            location: source.location,
+            visibility: source.visibility,
+          });
+      }
       api.shiftLinked(source, next);
       Object.assign(source, next);
       close();

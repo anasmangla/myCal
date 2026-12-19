@@ -3001,3 +3001,349 @@ button:disabled:not(#lastSavedText) {
 :is(.calendar-sheet button.programBand, .programSample, .schemeSample).motif-stripes {
   background-image: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20width%3D%2212%22%20height%3D%2212%22%3E%3Cg%20fill%3D%22white%22%20opacity%3D%22.095%22%3E%3Cpath%20d%3D%22M-3%203L3%20-3M-3%2015L15%20-3M9%2015L15%209%22%20stroke%3D%22white%22%20stroke-width%3D%222%22/%3E%3C/g%3E%3C/svg%3E');
 }
+
+/* Desktop editing tools */
+.editStrip {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+#revisions,
+#exitSolo,
+#draftResume,
+.correcting #approvalBtn,
+.filters .soloed {
+  background: #fff1ce !important;
+  color: #754211 !important;
+  border: 1px solid #dcac56 !important;
+  border-radius: 6px;
+  padding: 4px 9px;
+}
+.correcting .editStrip {
+  border-bottom: 3px solid #dcac56;
+}
+.correcting .editStrip:before {
+  content: 'Correction draft';
+  font-weight: 700;
+  color: #884906;
+}
+#calendarBody.rangeDrawing,
+.painting #calendarSheet {
+  user-select: none;
+}
+.painting #calendarSheet [data-key] {
+  cursor: crosshair !important;
+}
+.quickBox,
+.compareBox {
+  color: #183951;
+  border: 1px solid #c8d9df;
+  box-shadow: 0 16px 60px #10384d30;
+  border-radius: 14px;
+  background: white;
+  padding: 18px;
+}
+.quickBox {
+  position: fixed;
+  margin: 0;
+  width: 348px;
+  inset: auto;
+}
+.quickBox::backdrop {
+  background: #0c294518;
+}
+.quickBox form,
+.quickBox label,
+.paintFields label,
+.commandList,
+.extraSession,
+.copyRows,
+.remap,
+.mapRows,
+.proofTools {
+  display: grid;
+  gap: 7px;
+}
+.quickBox form,
+.copyRows,
+.extraSession,
+.remap {
+  gap: 10px;
+}
+.quickBox input,
+.quickBox button,
+.compareBox button,
+.remap input,
+.remap select,
+.programLine select {
+  padding: 6px 8px;
+  border: 1px solid #bbccd1;
+  border-radius: 6px;
+  background: #fff;
+  font-size: 14px;
+  min-width: 0;
+}
+.quickBox .primary,
+.compareBox .primary,
+.brushNotice {
+  background: #006456;
+  color: white;
+}
+.brushNotice {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  border: none;
+  padding: 10px 18px;
+  border-radius: 8px;
+  z-index: 5000;
+}
+.commandList {
+  margin: 10px 0;
+}
+.commandList button {
+  text-align: left;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.commandList small {
+  font-size: 12px;
+  color: #506879;
+}
+.extraSession,
+.copyRows,
+.remap {
+  padding: 10px 0 4px;
+  border-top: 1px dashed #98b5ba;
+  margin-top: 8px;
+}
+.sessionRow:has([data-prop='gap']:checked) :is(.sessionInputs, .extraSession) {
+  display: none;
+}
+.sessionRow:has([data-prop='gap']:checked) {
+  background: #f2f0e9;
+}
+.sessionPiece {
+  display: block;
+  margin: 2px 0;
+  white-space: normal;
+}
+.sessionPiece + .sessionPiece {
+  border-top: 1px solid #7f918d50;
+  padding-top: 3px;
+}
+.mapRows {
+  max-height: 230px;
+  overflow: auto;
+}
+.mapRows label {
+  font-size: 13px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+.remap .outRange {
+  border-color: #b72731;
+  background: #fff0ef;
+}
+.remap [role='alert'],
+.quickBox [role='alert'],
+#lockResize {
+  color: #ab3540;
+}
+.edgeWeek {
+  position: fixed;
+  z-index: 5300;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  background: #153852;
+  color: white;
+  box-shadow: 0 5px 22px #08273944;
+  border-radius: 8px;
+  height: 66px;
+}
+.edgeWeek div {
+  padding: 9px;
+  border-right: 1px solid #ffffff50;
+}
+.edgeWeek small {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.edgeWeek .pointWeek {
+  background: #027e68;
+}
+.edgeWeek[hidden],
+.brushNotice[hidden],
+.proofTools[hidden] {
+  display: none;
+}
+#dragHint {
+  pointer-events: none;
+}
+.paintFields,
+.styleSwatches {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0;
+}
+.paintFields input,
+.paintFields select,
+#targetStyle {
+  width: 100%;
+  min-width: 0;
+}
+.paintFields input[type='color'] {
+  height: 35px;
+  padding: 2px;
+}
+.stylePreview {
+  padding: 10px 16px;
+  text-align: center;
+  border-radius: 6px;
+  font-weight: 650;
+  margin: 5px 0;
+}
+.sortBand {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 0;
+  cursor: grab;
+  border-bottom: 1px solid #e0e7e9;
+}
+.sortBand label {
+  flex: 1;
+}
+#similar section {
+  padding: 16px 0;
+  border-bottom: 1px solid #d5e0e3;
+}
+.styleLegend {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.styleLegend span {
+  font-size: var(--calendar-event-font-size);
+  padding: 3px 9px;
+  font-weight: 600;
+  border-radius: 4px;
+}
+.styledItem {
+  position: relative;
+  overflow: hidden;
+}
+.motifTab {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+  background-color: #ffffff18;
+  top: 0;
+  left: 0;
+}
+.motifTab.left {
+  height: 100%;
+  width: 9px;
+}
+.motifTab.top {
+  height: 4px;
+  width: 100%;
+}
+.styledItem:has(.motifTab.top) {
+  padding-top: 6px !important;
+}
+.styledItem:has(.motifTab.left) {
+  padding-left: 13px !important;
+}
+.jumpRef,
+.keyNumber {
+  cursor: pointer;
+}
+.jumpRef {
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.referenceHover {
+  outline: 3px solid #e59d2d;
+  outline-offset: 1px;
+}
+.programKey.inCorner {
+  z-index: 3;
+  background: #fff;
+  align-self: start;
+  margin: 4px;
+  padding: 3px;
+}
+.compareBox {
+  width: min(96vw, 1800px);
+  max-height: 95vh;
+  overflow: auto;
+}
+.compareBox::backdrop {
+  background: #112b40ab;
+}
+.compareBox header,
+.compareButtons {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+.compareBox .pairView {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  align-items: start;
+  overflow: auto;
+  max-height: 67vh;
+}
+.pairView canvas,
+.pairView img {
+  width: 100%;
+  background: white;
+  border: 1px solid #b4c7d2;
+  display: block;
+}
+.pairView.zoomed {
+  grid-template-columns: 90% 90%;
+}
+.pairView.blink {
+  display: block;
+}
+.pairView.blink > div:first-child {
+  display: none;
+}
+.pairView.blink.old > div:first-child {
+  display: block;
+}
+.pairView.blink.old > div:last-child {
+  display: none;
+}
+.proofTools {
+  padding: 9px 0;
+}
+.proofTools small {
+  white-space: normal;
+}
+#fitChoices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 15px;
+  max-height: 105px;
+  overflow: auto;
+}
+#fitChoices label,
+.mapRows label {
+  display: flex;
+  gap: 5px;
+}

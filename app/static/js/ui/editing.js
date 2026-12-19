@@ -1,3 +1,4 @@
+import {mapping,remap,schedules} from './session-tools.js';
 import {singleDay} from '../features/program.js';
 import { el, esc, panel, close } from './planner.js';
 import { endOfMonth, shortDate, longDate, shift, today, clock } from '../features/schedule.js';
@@ -160,7 +161,7 @@ export function bindEditing(state, api) {
   api.run = (action, it, dropDate) => {
     dismiss();
     close();
-    if(action==='template')return api.template(it.event);
+    if(action==='inline')return api.quickEdit(it);if(action==='paint')return api.paint(it);if(action==='style')return api.styles(it);if(action==='ungroup')return api.ungroup(it);if(action==='template')return api.template(it.event);
     if(action==='cancel')return api.cancelEvent(it);
     if(action==='program')return api.programDialog(it);
     if(action==='cancelDay')return api.cancelDay(it);
@@ -218,17 +219,30 @@ export function bindEditing(state, api) {
       <small>${within ? 'Leave unchecked to change only ' + shortDate(it.occurrenceDate) + '.' : 'The series would cross the month boundary. Only this date will change.'}</small>`
           : ''
       }
-      <p>Move changes the date. Duplicate keeps the original and adds a copy.</p>
+      <div id="dropMapping" hidden></div><p>Move changes the date. Duplicate keeps the original and adds a copy.</p>
       <div class="panelActions"><button id="dropCancel">${glyph('x-lg')} Cancel</button><button id="dropDuplicate">${glyph('copy')} Duplicate</button><button id="dropMove" class="primary">${glyph('calendar-event')} Move</button></div></div>`,
     );
-    el('dropCancel').onclick = close;
+    const dropMap=el('dropMapping'),srcDays=it.program?schedules(src.info?.program?.days||{},src.labels):{};
+ dropMap.innerHTML=mapping(src.startDate,from,to,srcDays,true);
+ const getDays=remap(dropMap,src.startDate,from,to,srcDays);
+ if(el('dropSeries'))el('dropSeries').onchange=e=>dropMap.hidden=!e.target.checked;
+ el('dropCancel').onclick = close;
     el('dropCancel').focus({ preventScroll: true });
     for (const id of ['dropDuplicate', 'dropMove'])
       el(id).onclick = () => {
         const scope = el('dropSeries')?.checked ? 'all' : 'single';
-        close();
-        if (id === 'dropDuplicate') api.copyDrop(it, target, scope);
-        else api.reschedule(it, target, scope);
+        let chosen=it;
+ if(scope==='all'&&it.program&&Object.keys(srcDays).length){
+ const nextDays=getDays();if(!nextDays)return;
+ const next={...src,labels:{},info:{...src.info,program:{...src.info?.program,days:nextDays}}};
+ if(id==='dropDuplicate'){close();api.copyDrop(it,target,scope,next);return}
+ const e=api.desk.personalize(it);if(!e)return;
+ Object.assign(e,{info:{...e.info,...next.info},labels:{}});
+ chosen={...it,event:e,isUsaJamaat:false,sourceEventId:e.id};
+ }
+ close();
+ if (id === 'dropDuplicate') api.copyDrop(chosen, target, scope);
+ else api.reschedule(chosen, target, scope);
       };
   };
   api.eventMenu = (it, x, y) => {
@@ -237,6 +251,9 @@ export function bindEditing(state, api) {
       `<button class="dropdown-item${action === 'remove' ? ' removeAction' : ''}" data-act="${action}">${glyph(icon)} ${label}</button>`;
     menu.innerHTML = `<div class="menuTitle"><strong>${esc(it.event.title)}</strong><small>${shortDate(it.occurrenceDate)} · ${esc(it.when)}</small></div>
       ${item('edit', 'pencil-square', 'Edit event · E')}
+      ${item('inline','input-cursor-text','Quick edit · F2')}
+      ${item('style','palette2','Event style…')}${item('paint','brush','Copy style · Paintbrush')}
+      ${it.event.info?.grouped?item('ungroup','collection','Ungroup · Restore originals'):''}
       ${it.program?item('program','palette','Multi-day layout &amp; days'):''}
       ${it.program&&!it.event.info?.cancelled?item('cancelDay','calendar-minus',(it.session.dayOff?'Reinstate ':'Cancel ')+shortDate(it.occurrenceDate)+' only'):''}
       ${item('move', 'calendar-event', 'Move to another date')}

@@ -108,7 +108,7 @@ export function bindDesk(state, api) {
         ? '<button id="endFocus"><i class="bi bi-arrows-collapse"></i> Show full month</button>'
         : '') +
       (list.length
-        ? `<strong>${list.length} selected</strong><button id="pickEdit">Edit selected</button><button id="pickShift">Shift times</button><button id="pickHide">Hide this month</button><button id="pickClear">Clear selection</button>`
+        ? `<strong>${list.length} selected</strong>${list.length>1?'<button id="pickGroup">Group as program</button>':''}<button id="pickEdit">Edit selected</button><button id="pickShift">Shift times</button><button id="pickHide">Hide this month</button><button id="pickClear">Clear selection</button>`
         : '');
     if (week >= 0)
       set('endFocus', () => {
@@ -117,7 +117,7 @@ export function bindDesk(state, api) {
       });
     if (list.length) {
       set('pickClear', clear);
-      set('pickEdit', () => api.bulk(list));
+      if(list.length>1)set('pickGroup',()=>api.combine(list));set('pickEdit', () => api.bulk(list));
       set('pickShift', () => api.shiftTimes(list));
       set('pickHide', () => {
         if (

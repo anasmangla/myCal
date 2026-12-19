@@ -247,6 +247,7 @@ export function renderCalendar({
       const cell = document.createElement('div');
       cell.className = `calendar-cell day-cell ${inMonth ? '' : 'outside-month'}`;
       cell.dataset.date = key;
+ if(!inMonth&&(state.doc.protectedCells?.includes(key)||cellData?.attachments?.length||rawText||cellData?.richTextHtml||cellData?.backgroundColor))cell.dataset.occupied='true';
       cell.dataset.inMonth = inMonth ? 'true' : 'false';
       cell.tabIndex = inMonth ? 0 : -1;
       cell.setAttribute('role', 'gridcell');

@@ -1,3 +1,5 @@
+import { outputTools } from './output-tools.js';
+import { verify, scaled, verifyFile } from './verification.js';
 import { el, esc, panel, close } from './planner.js';
 import { captureSheet, pdfFromImage, downloadBlob } from './community.js';
 import { makeSchedule, shortDate } from '../features/schedule.js';
@@ -62,6 +64,21 @@ export function bindExport(state, api) {
        <label>Audience<select id="proofAudience">${audiences.map((a) => option(a.key, a.name, opts.filter)).join('')}</select></label>
        <div class="proofChecks">${check('copyNhl', 'Sabres', opts.leagues.includes('nhl'))}${check('copyNfl', 'Bills', opts.leagues.includes('nfl'))}${check('bilingual', 'English + Urdu', opts.bilingual)}${check('mono', 'Grayscale', opts.gray)}${check('copyImages', 'Public images', opts.images)}</div>
        <div class="proofOptions">${control('printLabels', 'Print titles & Urdu')}${control('printCopy', 'Print options')}</div>
+       <details id="advancedOutput"><summary>Proof tools &amp; corrections</summary>
+       <div class="proofTools">
+       <label>PNG size target<select id="capPNG">${[
+         [0, 'Full size'],
+         [1, '1 MB'],
+         [2, '2 MB'],
+         [4, '4 MB'],
+       ]
+         .map(([k, v]) => option(k, v, opts.cap || 0))
+         .join('')}</select></label>
+       ${check('keyCorner', 'Use empty corner for key', opts.corner)}
+       <small id="keyPosition"></small>
+       ${control('fitKey', 'Fit long titles', 'arrows-collapse')}${control('verifyReport', 'Verify entries & key', 'check2-square')}
+       ${control('comparePages', 'Compare shared page', 'layout-split')}${control('changeCard', 'Correction image', 'card-image')}
+       ${control('relatedMonths', 'Check linked months', 'calendar-range')}</div></details>
        <details id="paperOptions"><summary>Paper, margins &amp; week heights</summary>
        <div class="paperFields"><label>Paper<select id="paperChoice">${['Letter', 'A4'].map((v) => option(v, v, opts.paper)).join('')}</select></label>
        <label>Safe mm<input type="number" min="0" max="25" id="marginInput" value="${opts.margin}"></label>
@@ -152,6 +169,8 @@ export function bindExport(state, api) {
     }
     function read() {
       Object.assign(opts, {
+        cap: +el('capPNG').value,
+        corner: el('keyCorner').checked,
         filter: el('proofAudience').value,
         leagues: ['nhl', 'nfl'].filter((k) => el(k === 'nhl' ? 'copyNhl' : 'copyNfl').checked),
         bilingual: el('bilingual').checked,
@@ -305,6 +324,7 @@ export function bindExport(state, api) {
         await prepareSports(month, opts.leagues);
         if (!valid() || token !== serial) return;
         const copy = api.publicCopy(state.doc, false, opts.images);
+        copy.compact = opts.compact;
         copy.proofLeagues = opts.leagues;
         copy.showUrdu = opts.bilingual;
         copy.proofPaper = opts.paper;
@@ -323,17 +343,35 @@ export function bindExport(state, api) {
           status.textContent = 'Choose Print titles & Urdu to finish these translations.';
           return;
         }
-        const snap = await releaseSnapshot(copy, filter, opts, api.layout());
+        const snap = await releaseSnapshot(copy, filter, structuredClone(opts), api.layout());
         const result = await captureSheet(api.snapshot(copy, filter), 3, opts.gray, opts);
         if (!valid() || token !== serial) return;
-        url = URL.createObjectURL(result.blob);
+        const resized = await scaled(result, opts.cap),
+          issues = verify(copy, filter, result);
+        if (!valid() || token !== serial) return;
+        el('keyPosition').textContent = result.inventory.corner
+          ? 'Key placed in empty dates.'
+          : result.inventory.height
+            ? 'Key below the calendar.'
+            : 'No key on this page.';
+        url = URL.createObjectURL(resized.blob);
         img.src = url;
         await img.decode();
         if (!valid() || token !== serial) return;
         img.hidden = false;
-        proof = { filter, copy, count: all.length, snap, blob: result.blob };
+        proof = {
+          filter,
+          copy,
+          count: all.length,
+          snap,
+          issues,
+          result,
+          full: result.blob,
+          blob: resized.blob,
+        };
         annotate(result, copy, filter);
-        const notices = [];
+        const notices = [...issues];
+        if (resized.warning) notices.push(resized.warning);
         const crowded = [
           ...new Set([
             ...result.clipped,
@@ -370,7 +408,8 @@ export function bindExport(state, api) {
           filter === 'All' ? 'All audiences' : filter,
           all.length + ' events',
           opts.paper + ' landscape',
-          img.naturalWidth + ' × ' + img.naturalHeight + ' px',
+          resized.summary,
+          issues.length ? 'Review references' : 'Entries checked',
           result.min ? 'Smallest event text ' + result.min.toFixed(1) + ' pt' : '',
         ]
           .filter(Boolean)
@@ -391,7 +430,11 @@ export function bindExport(state, api) {
     }
     async function save(format) {
       if (pending || !proof) return;
+      if (state.doc.workingOn)
+        return alert('Review and approve this correction before downloading the full calendar.');
       const copies = hasBatch() ? approved : [proof];
+      if (copies.some((c) => c.issues.length))
+        return alert('Review the entries before downloading. ' + copies.flatMap((c) => c.issues).join(' / '));
       if (copies.length !== names().length) return;
       busy(true);
       status.textContent = 'Preparing your files…';
@@ -409,8 +452,9 @@ export function bindExport(state, api) {
               kind === 'png'
                 ? c.blob
                 : kind === 'tagged'
-                  ? await taggedEdition(c.blob, c.copy, c.filter, api.layout())
-                  : await pdfFromImage(c.blob, opts.paper);
+                  ? await taggedEdition(c.full, c.copy, c.filter, api.layout())
+                  : await pdfFromImage(c.full, opts.paper);
+            await verifyFile(bytes, kind, kind === 'png' ? c.blob : c.full);
             files.push({ name: fileName(copyName(c.filter, i), kind), blob: bytes });
           }
         }
@@ -439,7 +483,10 @@ export function bindExport(state, api) {
         if (valid()) busy(false);
       }
     }
+    outputTools(state, api, opts, () => proof, change);
     for (const id of [
+      'capPNG',
+      'keyCorner',
       'mono',
       'bilingual',
       'copyImages',
@@ -468,7 +515,7 @@ export function bindExport(state, api) {
     set('copyImage', async () => {
       try {
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': proof.blob })]);
-        status.textContent = 'Full-resolution community image copied.';
+        status.textContent = 'Community image copied.';
       } catch {
         status.textContent = 'Clipboard access unavailable. Download the PNG instead.';
       }
@@ -519,7 +566,7 @@ export function bindExport(state, api) {
         .slice(0, 60);
       if (!name) return;
       read();
-      const options = { ...opts, heights: [] };
+      const options = { ...opts, compact: undefined, heights: [] };
       const next = [{ name, options }, ...presets.filter((p) => p.name !== name)];
       if (settings({ presets: next })) {
         api.exportDesk(opts, editState());

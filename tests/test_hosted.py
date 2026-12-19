@@ -165,6 +165,33 @@ class OwnerCalendar(unittest.TestCase):
         write("event")
         self.assertEqual(self.call("open")["months"][month]["doc"]["title"], "Draft")
 
+    def test_approved_correction_is_saved_separately_and_promoted_from_server(self):
+        self.call("activate", code=self.code, username="test.owner", newPassword=self.password)
+        key = "2027-01"
+        doc = dict(month=key, docId="January", title="Approved", events=[], cells={},
+                   settings={"approved": True, "shared": {"number": 4}}, attachments={}, updatedAt="2027-01-01")
+        entry = {"doc": doc, "base": ""}
+
+        def save(reason):
+            r = self.call("save", id=secrets.token_hex(18), docs=[entry], reason=reason)
+            entry["base"] = r["revisions"][key]
+
+        save("lock-month")
+        doc["correction"] = dict(doc, workingOn=True, title="Reviewed", settings={"approved": False})
+        doc["title"] = "Unexpected change"
+        save("save-correction")
+        saved = self.call("open")["months"][key]["doc"]
+        self.assertEqual(saved["title"], "Approved")
+        self.assertEqual(saved["correction"]["title"], "Reviewed")
+        del doc["correction"]
+        save("promote-correction")
+        saved = self.call("open")["months"][key]["doc"]
+        self.assertEqual(saved["title"], "Reviewed")
+        self.assertTrue(saved["settings"]["approved"])
+        self.assertEqual(saved["settings"]["shared"]["number"], 4)
+        self.assertNotIn("workingOn", saved)
+        self.assertNotIn("correction", saved)
+
     def test_single_use_pin_provisioning(self):
         pin = str(1000 + secrets.randbelow(9000))
         self.call("activate", code=self.code, username="test.owner", newPassword=pin)

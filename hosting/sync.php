@@ -229,6 +229,19 @@ foreach ($input->docs as $entry) {
             // Permit a release record or an explicit unlock. Ignore all other fields.
             if (($input->reason??'')==='share-edition' && is_object($doc->settings->shared??null)) {
                 $previous->settings->shared=$doc->settings->shared;
+            } elseif (in_array($input->reason??'',['save-correction','promote-correction'],true) && is_object($doc->correction??null)) {
+                $draft=$doc->correction;
+                if (($draft->month??null)!==$key || ($draft->docId??null)!==$previous->docId || !is_array($draft->events??null) ||
+                    !is_object($draft->settings??null) || !is_object($draft->cells??null) || !is_object($draft->attachments??null) ||
+                    !is_string($draft->title??null) || !is_string($draft->updatedAt??null) || isset($draft->correction) ||
+                    ($draft->workingOn??null)!==true || ($draft->settings->approved??null)!==false) reject('Invalid correction.');
+                $previous->correction=$draft;
+            } elseif (($input->reason??'')==='promote-correction' && is_object($previous->correction??null)) {
+                $draft=$previous->correction;
+                unset($draft->workingOn);
+                $draft->settings->approved=true;
+                if(isset($previous->settings->shared))$draft->settings->shared=$previous->settings->shared;
+                $previous=$draft;
             } elseif (($input->reason??'')==='unlock-month' && ($doc->settings->approved??null)===false) {
                 $previous->settings->approved=false;
             } else reply(['error'=>'Unlock the approved month first.','month'=>$key],409);

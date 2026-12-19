@@ -123,6 +123,7 @@ export function bindEditions(
   const last = () => doc().settings.shared;
   api.edition = () => 'Buffalo-' + doc().month + '-r' + String((last()?.number || 0) + 1).padStart(2, '0');
   api.shared = async (options) => {
+ if(doc().workingOn){alert('Approve the correction before marking it shared.');return false}
     const name = options.name||api.edition();
     if (
       !confirm(

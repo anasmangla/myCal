@@ -107,8 +107,9 @@ function monthsOf(event) {
 
 // A full backup already includes each month's copy of shared events.
 export async function importMonths(months) {
-  const saved=await currentMonths();
-  if(months.some(d=>saved.get(d.month)?.settings.approved))throw Error('Unlock the affected months first.');
+  const saved = await currentMonths();
+  if (months.some((d) => saved.get(d.month)?.settings.approved))
+    throw Error('Unlock the affected months first.');
   if (hosted)
     return stageCloud(
       months.map((d) => ({ ...d, docId: crypto.randomUUID(), updatedAt: new Date().toISOString() })),
@@ -147,6 +148,11 @@ export async function importMonths(months) {
 
 export function projections(doc, latest) {
   const previous = latest.get(doc.month);
+  if (doc.workingOn) {
+    if (!previous?.settings.approved) throw Error('The original is no longer approved.');
+    return new Map([[doc.month, { ...previous, updatedAt: doc.updatedAt, correction: doc }]]);
+  }
+  const promoting = previous?.correction && doc.settings.approved && !doc.correction;
   const changed = new Map([[doc.month, doc]]);
   const before = new Map((previous?.events || []).map((e) => [e.id, e]));
   const after = new Map(doc.events.map((e) => [e.id, e]));
@@ -167,18 +173,44 @@ export function projections(doc, latest) {
         changed.get(key) ||
         latest.get(key) ||
         createDocumentForView({ year, month, docId: crypto.randomUUID() });
+      if (promoting && target.settings.approved) {
+        const other = target.correction || {
+          ...target,
+          settings: { ...target.settings, approved: false },
+          workingOn: true,
+        };
+        const orig = target.events.find((x) => x.id === id),
+          pending = other.events.find((x) => x.id === id);
+        if (JSON.stringify(orig) === JSON.stringify(newMonths.includes(key) ? next : undefined)) continue;
+        if (
+          JSON.stringify(orig) !== JSON.stringify(pending) &&
+          JSON.stringify(pending) !== JSON.stringify(next)
+        )
+          throw Error('Review the conflicting draft for ' + key + ' first.');
+        const events = other.events.filter((e) => e.id !== id);
+        if (newMonths.includes(key)) events.push(next);
+        changed.set(key, {
+          ...target,
+          updatedAt: doc.updatedAt,
+          correction: { ...other, events, updatedAt: doc.updatedAt },
+        });
+        continue;
+      }
       target.events = target.events.filter((e) => e.id !== id);
       if (newMonths.includes(key)) target.events.push(next);
       target.updatedAt = doc.updatedAt;
       changed.set(key, target);
     }
   }
-  for(const [k] of changed)if(k!==doc.month&&latest.get(k)?.settings.approved)throw Error('Unlock '+k+' before changing the range.');
+  for (const [k] of changed)
+    if (!promoting && k !== doc.month && latest.get(k)?.settings.approved)
+      throw Error('Unlock ' + k + ' before changing the range.');
   return changed;
 }
 // Commit all projections of a range and their recovery points together.
 export async function commitMonth(doc, reason) {
-  if (hosted) return stageCloud(projections(doc, cloudMonths()).values(), reason);
+  if (hosted)
+    return stageCloud(projections(doc, cloudMonths()).values(), doc.workingOn ? 'save-correction' : reason);
   const db = await openDb();
   return new Promise((resolve, reject) => {
     const tx = db.transaction([STORES.DOCUMENTS, STORES.AUTOSAVES], 'readwrite');

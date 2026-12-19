@@ -1,3 +1,4 @@
+import {inventory,placeKey} from './verification.js';
 import {fitBands} from './program-view.js';
 function proofChecks(sheet) {
   const rects = {},
@@ -143,7 +144,7 @@ export async function captureSheet(node, scale = 3, gray = false, options = {}) 
     await document.fonts.ready;
     await Promise.all([...sheet.querySelectorAll('img')].map((img) => img.decode()));
     fitBands(sheet.querySelector('.month-grid'),!!options.heights?.length);
-    const checks = { ...proofChecks(sheet), ...layoutMetrics(sheet, options) };
+    placeKey(sheet,options);const checks = { inventory:inventory(sheet),...proofChecks(sheet), ...layoutMetrics(sheet, options) };
     let canvas = await html2canvas(sheet, {
       backgroundColor: '#fff',
       scale,

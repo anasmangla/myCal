@@ -364,3 +364,70 @@ test('Overlapping runs reserve separate tracks and release space for the next ev
     [0, 1, 2, 0, 0],
   );
 });
+
+import { shiftedDays, numberKeys } from '../app/static/js/features/program.js';
+test('Session privacy, breaks and cancellations survive the public schedule and calendar file', () => {
+  const doc = programMonth(),
+    days = doc.events[0].info.program.days;
+  days[0].more = [
+    { start: '20:00', activity: 'Dinner', cancelled: true },
+    { private: true, activity: 'Staff instructions', venue: 'No public access' },
+  ];
+  days[1].gap = true;
+  const list = publicList(doc, 'All');
+  const raw = JSON.stringify(list);
+  assert.doesNotMatch(raw, /Staff instructions|No public access|Lecture|Private office/);
+  assert.ok(list.find((x) => x.title.includes('Dinner')).cancelled);
+  assert.equal(list.filter((x) => x.day === '2027-03-13').length, 2);
+  const file = calendarText(rangeEvents(doc, 'All'), 'Test');
+  assert.doesNotMatch(file, /Staff instructions|No public access|Lecture|Private office/);
+  assert.match(file, /Dinner/);
+  assert.equal(singleDay(doc.events[0], '2027-03-13').info.program.days[0].more.length, 2);
+});
+test('Overnight timing keeps the two time zones across the spring transition', () => {
+  const doc = programMonth(),
+    e = doc.events[0];
+  Object.assign(e, { startTime: '18:00', endTime: '12:00', allDay: false });
+  Object.assign(e.info.program, { timing: 'continuous', days: {} });
+  const list = publicList(doc, 'All');
+  assert.match(list[0].when, /6:00 PM EST/);
+  assert.match(list.at(-1).when, /12:00 PM EDT/);
+  assert.equal(list.filter((x) => x.title.includes('Arrival')).length, 1);
+  assert.equal(list.filter((x) => x.title.includes('Departure')).length, 1);
+  const rows = rangeEvents(doc, 'All');
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].endDate, '2027-03-16');
+});
+test('Reference reservations survive missing entries and stay separate by audience', () => {
+  const doc = programMonth(),
+    e = doc.events[0];
+  e.info.program.layout = 'key';
+  doc.settings.shared = { references: { All: { 'event-weekend': 8, retired: 9 } } };
+  const base = makeSchedule(doc);
+  assert.deepEqual(numberKeys(base, doc.settings.shared.references.All), { 'event-weekend': 8, retired: 9 });
+  doc.events.push({ ...e, id: 'early', startDate: '2027-03-01', endDate: '2027-03-02' });
+  const rows = makeSchedule(doc);
+  assert.equal(rows['2027-03-01'][0].keyNumber, 10);
+  assert.equal(rows['2027-03-13'][0].keyNumber, 8);
+  assert.equal(makeSchedule(doc, 'Unspecified')['2027-03-01'][0].keyNumber, 1);
+});
+test('Dropped dates require explicit mapping and conflicting sessions cannot overwrite each other', () => {
+  const days = { 0: { activity: 'Workshop' }, 1: { gap: true }, 3: { private: true } };
+  assert.deepEqual(shiftedDays(days, -1, 3).lost, [0]);
+  assert.throws(() => shiftedDays(days, -1, 3, { 0: 0 }));
+  const result = shiftedDays(days, -1, 3, { 0: 1 });
+  assert.deepEqual(result.rows, { 0: { gap: true }, 1: { activity: 'Workshop' }, 2: { private: true } });
+  assert.equal(result.lost.length, 0);
+});
+test('Style rules preserve manual choices, and fit changes are confined to a proof', () => {
+  const doc = programMonth(),
+    p = doc.events[0].info.program;
+  doc.settings.styleRules = { local: { name: 'Weekend', pattern: 'dots' } };
+  p.styled = false;
+  const cell = (copy) => makeSchedule(copy)['2027-03-13'][0];
+  assert.equal(cell(doc).paint.name, 'Weekend');
+  assert.equal(cell({ ...doc, compact: { 'event-weekend': true } }).program.layout, 'key');
+  assert.equal(cell(doc).program.layout, 'daily');
+  p.styled = true;
+  assert.equal(cell(doc).paint, null);
+});

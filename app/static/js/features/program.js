@@ -15,11 +15,14 @@ export function programFor(e) {
   const p = e.info?.program || {};
   const theme = themes.find((t) => t[0] === p.theme) || themes[e.source === 'usa-jamaat' ? 1 : 0];
   return {
+    single: p.single === true,
     layout: layouts.includes(p.layout)
       ? p.layout
       : e.startTime || Object.keys(e.labels || {}).length
         ? 'daily'
         : 'banner',
+    timing: p.timing === 'continuous' ? 'continuous' : 'daily',
+    styled: p.styled ?? !!p.theme,
     theme: theme[0],
     pattern: patterns.includes(p.pattern) ? p.pattern : 'solid',
     days: p.days && typeof p.days === 'object' ? p.days : {},
@@ -67,6 +70,11 @@ export function singleDay(e, date) {
     { program, ...info } = e.info || {};
   const detail = program?.days?.[offsetOf(e.startDate, date)];
   if (!detail) return { ...e, info };
+  if (detail.more?.length)
+    return {
+      ...e,
+      info: { ...info, program: { ...program, layout: 'daily', single: true, days: { 0: detail } } },
+    };
   return {
     ...e,
     info: { ...info, cancelled: s.cancelled, short: '' },
@@ -81,36 +89,152 @@ export function singleDay(e, date) {
 export function planDay(it, offset, community, clock) {
   const e = it.event,
     p = programFor(e),
-    s = sessionFor(e, offset, community);
+    d = p.days[offset] || {};
   it.program = { layout: p.layout, theme: p.theme, pattern: p.pattern };
-  it.session = s;
-  it.cancelled = s.cancelled;
-  it.location = s.location;
-  it.when = clock({ ...e, ...s }, it.occurrenceDate);
-  it.detail = [s.startTime ? it.when : '', s.activity, s.location].filter(Boolean).join(' · ');
-  if (!it.detail && !s.hidden && p.layout === 'daily') it.detail = it.when;
-  it.displayText = [s.startTime ? it.when : '', s.title, s.location].filter(Boolean).join(' · ');
+  const continuous = p.timing === 'continuous' && e.endDate > e.startDate;
+  const pieces = [d, ...(d.more || [])]
+    .map((row, i) => {
+      let s = i
+        ? sessionFor(
+            { ...e, labels: {}, info: { ...e.info, program: { days: { [offset]: row } } } },
+            offset,
+            community,
+          )
+        : sessionFor(e, offset, community);
+      if (continuous && !row.start && !i && !s.hidden) {
+        const first = it.occurrenceDate === e.startDate,
+          last = it.occurrenceDate === e.endDate;
+        s.startTime = first ? e.startTime : last ? e.endTime : '';
+        s.endTime = '';
+        s.activity = [first ? 'Arrival' : last ? 'Departure' : 'In progress', s.activity]
+          .filter(Boolean)
+          .join(' · ');
+        s.title = e.title + ' · ' + s.activity;
+      }
+      s.cancelled = !!(s.cancelled || row.sessionCancelled || d.cancelled);
+      s.dayOff = !!d.cancelled;
+      s.ordinal = i;
+      s.when = clock({ ...e, ...s, timePending: continuous ? false : e.timePending }, it.occurrenceDate);
+      s.detail = [s.startTime ? s.when : '', s.activity, s.location].filter(Boolean).join(' · ') || s.when;
+      return s;
+    })
+    .filter((s) => !s.hidden);
+  const main = pieces[0] || sessionFor(e, offset, true);
+  it.session = main;
+  it.sessions = pieces;
+  it.continuous = continuous;
+  it.cancelled = !!(
+    e.info?.cancelled ||
+    (d.cancelled && !main.hidden) ||
+    (pieces.length === 1 && main.cancelled)
+  );
+  it.location = main.location;
+  it.when = main.when || clock(e, it.occurrenceDate);
+  it.detail = pieces
+    .map((s) =>
+      [
+        s.private && pieces.length > 1 ? 'Private' : '',
+        s.cancelled && !it.cancelled ? 'Cancelled' : '',
+        s.detail,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+    )
+    .join(' / ');
+  it.displayText = [e.title, it.detail].filter(Boolean).join(' · ');
   it.gridText = it.short || it.displayText;
 }
-export function numberKeys(rows) {
-  const numbers = new Map();
+export function expandDay(it) {
+  if (!it.sessions?.length) return [it];
+  return it.sessions.map((s) => ({
+    ...it,
+    session: s,
+    when: s.when,
+    location: s.location,
+    cancelled: s.cancelled,
+    sessionId: s.ordinal,
+  }));
+}
+export function numberKeys(rows, reserved = {}) {
+  const numbers = new Map(Object.entries(reserved).filter(([, n]) => Number.isSafeInteger(n) && n > 0));
+  let n = Math.max(0, ...numbers.values());
   for (const date of Object.keys(rows).sort())
     for (const it of rows[date]) {
       if (it.program?.layout !== 'key') continue;
-      if (!numbers.has(it.seriesKey)) numbers.set(it.seriesKey, numbers.size + 1);
-      it.keyNumber = numbers.get(it.seriesKey);
+      const id = it.event.info?.origin || it.seriesKey;
+      if (!numbers.has(id)) numbers.set(id, ++n);
+      it.keyNumber = numbers.get(id);
     }
+  return Object.fromEntries(numbers);
 }
-// Longest runs starting on the same date take the uppermost available track.
 export function packWeek(runs) {
-  const occupied = [];
-  for (const run of runs.sort(
-    (a, b) => a.col - b.col || b.last - a.last || a.item.seriesKey.localeCompare(b.item.seriesKey),
-  )) {
-    let lane = occupied.findIndex((last) => last < run.col);
-    if (lane === -1) lane = occupied.length;
-    occupied[lane] = run.last;
-    run.lane = lane;
+  const sorted = runs.sort(
+    (a, b) =>
+      (a.item.rank ?? 99999) - (b.item.rank ?? 99999) ||
+      a.col - b.col ||
+      b.last - a.last ||
+      a.item.seriesKey.localeCompare(b.item.seriesKey),
+  );
+  const lanes = [];
+  for (const r of sorted) {
+    let n = 0;
+    const overlaps = (t) => t.last >= r.col && r.last >= t.col;
+    if (r.item.rank != null) for (const [i, l] of lanes.entries()) if (l.some(overlaps)) n = i + 1;
+    while (lanes[n]?.some(overlaps)) n++;
+    (lanes[n] ??= []).push(r);
+    r.lane = n;
   }
-  return runs;
+  return sorted;
+}
+export function typeOf(it) {
+  const e = it.event;
+  return (
+    e.league ||
+    (/Tahir Academy/i.test(e.title) ? 'academy' : it.isUsaJamaat || e.info?.national ? 'national' : 'local')
+  );
+}
+export function arrange(rows, doc, filter) {
+  const prefs = doc.settings,
+    order = prefs.bandOrder || [],
+    counts = new Map();
+  for (const it of Object.values(rows).flat()) {
+    const id = it.seriesKey,
+      info = it.event.info || {},
+      pr = info.program;
+    const rule = prefs.styleRules?.[typeOf(it)];
+    it.paint = info.paint || (!(pr?.styled ?? !!pr?.theme) && !it.event.color && rule) || null;
+    if (it.program) {
+      const i = order.indexOf(id);
+      if (i >= 0) it.rank = i;
+      if (doc.compact?.[id]) {
+        it.program.layout = 'key';
+        it.compact = doc.compact[id];
+      }
+      const parallel = prefs.parallel?.[id];
+      if (parallel) {
+        it.parallel = parallel;
+        const set = counts.get(parallel) || new Set();
+        set.add(id);
+        counts.set(parallel, set);
+      }
+    }
+  }
+  for (const it of Object.values(rows).flat())
+    if (it.parallel && counts.get(it.parallel).size < 2) delete it.parallel;
+  numberKeys(rows, prefs.shared?.references?.[filter]);
+}
+export function shiftedDays(days, shift, count, targets = {}) {
+  const rows = {},
+    lost = [];
+  for (const [i, d] of Object.entries(days)) {
+    const k = Object.hasOwn(targets, i) ? targets[i] : +i + shift;
+    if (k === 'drop') continue;
+    if (k < 0 || k >= count || !Number.isInteger(+k)) {
+      lost.push(+i);
+      continue;
+    }
+    if (rows[k]) throw Error('Two schedules would land on the same day. Pick separate dates.');
+    rows[k] = structuredClone(d);
+  }
+  return { rows, lost };
 }

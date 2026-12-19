@@ -1,3 +1,4 @@
+import {expandDay} from './program.js';
 import { checks, parseLine, ordered } from './planning.js';
 import { makeSchedule } from './schedule.js';
 
@@ -79,7 +80,7 @@ export function visibilityReport(doc, filter) {
   full.settings.showUsaJamaat = true;
   const visible = new Set(ordered(makeSchedule(doc)).map((i) => i.occurrenceKey));
   const chosen = new Set(ordered(makeSchedule(doc, filter)).map((i) => i.occurrenceKey));
-  for (const row of ordered(makeSchedule(full))) {
+  for (const row of ordered(makeSchedule(full)).flatMap(expandDay)) {
     const group =
       row.session?.private || row.event.visibility === 'private'
         ? 'Private'

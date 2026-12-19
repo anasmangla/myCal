@@ -141,6 +141,7 @@ export function bindStudio(state, api) {
     });
   // Project related months before writing so a locked destination cannot be overwritten.
   async function batch(additions, mutate = null, target = month()) {
+ if(doc().workingOn&& (target!==month()||additions.some(e=>!e.startDate.startsWith(month())||!e.endDate.startsWith(month()))))return alert('Finish the correction before a multi-month import.');
     if (!editable()) return;
     try {
       await flushed();
@@ -991,6 +992,8 @@ export function bindStudio(state, api) {
   };
   on('preflightBtn', ()=>api.checkMonth());
   on('approvalBtn', async () => {
+    if(doc().workingOn)return api.promote();
+    if(doc().correction)return alert('Resume the pending correction and review it before unlocking this month.');
     const d = doc(),
       approved = !!d.settings.approved;
     if (
@@ -1038,6 +1041,6 @@ export function bindStudio(state, api) {
     el('addBtn').disabled = approved;
     el('approvalStatus').hidden = !approved;
     tray();
-    api.updateDesk?.();api.proofChanged?.();
+    api.updateDesk?.();api.workRefresh?.();api.proofChanged?.();
   };
 }

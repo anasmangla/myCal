@@ -117,7 +117,7 @@ export function stageCloud(list, label) {
   schedule(label);
 }
 function schedule(label) {
-  reason = label;
+  if(label!=='view preferences'||!dirty.size)reason = label;
   version++;
   mark();
   clearTimeout(delay);

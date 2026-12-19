@@ -7,6 +7,8 @@ import { revision, clock, longDate, shortDate, makeSchedule, tentative } from '.
 function publicCopy(doc, include, images) {
   const copy = structuredClone(doc);
   copy.community=!include;
+ delete copy.correction;
+ copy.protectedCells=Object.entries(copy.cells).filter(([,c])=>c.plainText||c.richTextHtml||c.attachments?.length||c.backgroundColor).map(([k])=>k);
   if (!include) copy.events = copy.events.filter((e) => e.visibility !== 'private');
   for (const [date, c] of Object.entries(copy.cells)) {
     if (c.visibility === 'private' && !include) delete copy.cells[date];

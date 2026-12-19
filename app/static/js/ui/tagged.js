@@ -142,7 +142,7 @@ export async function taggedEdition(blob, doc, filter, layout) {
     await paragraph(longDate(day), 'H2', 15);
     for (const r of events.filter((r) => r.day === day)) {
       await paragraph([r.cancelled ? 'Cancelled' : '', r.when, r.title, r.place].filter(Boolean).join(' · '));
-      if (doc.showUrdu && labels.get(r.key)) await paragraph(labels.get(r.key), 'P', 14, true);
+      if (doc.showUrdu && labels.get(r.key.split('~')[0])) await paragraph(labels.get(r.key.split('~')[0]), 'P', 14, true);
     }
     await paragraph(doc.cells[day]?.plainText);
   }

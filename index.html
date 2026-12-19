@@ -7,7 +7,7 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
     <link rel="stylesheet" href="app/static/css/styles.css">
-  <link rel="stylesheet" href="app/static/css/planner.css?edition=11">
+  <link rel="stylesheet" href="app/static/css/planner.css?edition=12">
   </head>
   <body>
     <main class="app-shell container-fluid">
@@ -145,6 +145,8 @@
     <div class="mode"><button type="button" id="gridBtn"><i class="bi bi-calendar3"></i> Month</button><button type="button" id="agendaBtn"><i class="bi bi-list-ul"></i> Agenda</button></div>
   </form>
   <div class="filters no-print">
+    <label class="sport"><input type="checkbox" role="switch" id="localToggle" checked> Local</label>
+    <button id="exitSolo" hidden>Exit solo</button>
     <label class="sport"><input type="checkbox" role="switch" id="usaJamaatToggle"> USA Jamaat</label>
     <label class="sport"><input type="checkbox" role="switch" id="islamicToggle"> Islamic dates</label>
     <label class="sport"><input type="checkbox" role="switch" id="holidaysToggle"> U.S. holidays</label>
@@ -161,7 +163,8 @@
     <button id="fileArchive"><i class="bi bi-archive"></i> Files</button><button id="changesBtn"><i class="bi bi-file-diff"></i> Changes</button>
     <button id="proofBtn" aria-pressed="false"><i class="bi bi-layout-split"></i> Split proof</button>
     <button id="proofWindow" title="Proof in another window" aria-label="Proof in another window"><i class="bi bi-box-arrow-up-right"></i></button>
-    <button id="approvalBtn"></button>
+    <button id="styleDesk"><i class="bi bi-palette"></i> Styles</button><button id="commands" title="Find a command"><i class="bi bi-search"></i> Ctrl K</button>
+    <button id="draftResume" hidden>Resume draft</button><button id="revisions" hidden></button><button id="approvalBtn"></button>
     <div class="editHistory"><button id="stepBack" title="Undo (Ctrl+Z)" disabled><i class="bi bi-arrow-counterclockwise"></i> Undo</button>
     <button id="stepForward" title="Redo (Ctrl+Y)" disabled><i class="bi bi-arrow-clockwise"></i> Redo</button></div>
   </section>
@@ -302,10 +305,10 @@
       <h3 class="h6">Find a date</h3><p>Search the selected year by event, organizer or venue. Choose an audience and save that view to reuse it. Switch to Agenda for a day-by-day list.</p>
       <h3 class="h6">Plan a month</h3><p>Drag an event to another date, then choose Cancel, Move or Duplicate. Click a day number for the complete list, or an event to see its details. Long bars continue across weeks. The arrow points toward the rest of the event. Edit a national entry as a personal copy. Right-click a date for color and label options.</p>
       <h3 class="h6">Prepare a community calendar</h3><p>Plan next month opens the next calendar month in Buffalo time. Review events to find missing times and hide several items at once. Right-click a date to add notes or paste a copied event. Right-click an event to edit, move, duplicate or remove it. Click for the same actions in details.</p>
-      <p>Community copy previews the selected month and audience. Download a PDF or PNG and send that file. Private entries stay out. Use N to add, / to search, Ctrl+Enter to save, Ctrl+Z to undo and Ctrl+Y to redo.</p>
+      <p>Community copy previews the selected month and audience. Download a PDF or PNG and send that file. Private entries stay out. Drag across blank dates for a program. Press F2 over an event for a quick edit. Use Ctrl+K to find tools and Alt-click a switch to isolate a layer. Use N to add, / to search, Ctrl+Enter to save, Ctrl+Z to undo and Ctrl+Y to redo.</p>
       <h3 class="h6">Planning and release</h3><p>Planning tools holds templates, the venue book, undated events and schedule imports. Select rows in Review events for bulk changes. Drag to the right edge to open next month. Run Preflight, then open Community copy and mark a file as shared after distribution. Use Approve to prevent edits until you unlock the month.</p><h3 class="h6">Keep your work</h3><p>Changes stay in this browser. Settings includes recovery, backup import and reset. Export a backup before changing devices. Personal edits never enter the public subscription.</p>
       <h3 class="h6">Share a copy</h3><p>Print, Community copy and Export use the current audience. Private entries start hidden. Choose large print for a numbered calendar and full details. Subscribe under Export for national events, 2026 Buffalo classes and break notices.</p>
-      <p>Optional Buffalo games refresh from ESPN. Tap a game to check the team site. Games appear in the all-audiences view and its exports. The public subscription excludes sports.</p><h3 class="h6">Schedule notes</h3><p>All times follow Eastern daylight saving rules. Islamic dates marked “est.” are calculated estimates. Use the published Jama’at dates for events.</p>
+      <p>Optional Buffalo games refresh from ESPN. Click a game to check the team site. Games appear in the all-audiences view and its exports. The public subscription excludes sports.</p><h3 class="h6">Schedule notes</h3><p>All times follow Eastern daylight saving rules. Islamic dates marked “est.” are calculated estimates. Use the published Jama’at dates for events.</p>
       <div id="revisions"></div></div></div></div></div>
     <div class="modal fade" id="hiddenItemsModal" tabindex="-1" aria-hidden="true" aria-labelledby="hiddenItemsModalTitle">
       <div class="modal-dialog modal-lg modal-dialog-scrollable">
@@ -357,12 +360,12 @@
     <script type="importmap">
       {
         "imports": {
-          "./app/static/js/data/usa-jamaat-calendar-2027.js": "./app/static/js/data/usa-jamaat-calendar-2027.js?v=20261219-11",
-          "./app/static/js/features/schedule.js": "./app/static/js/features/schedule.js?v=20261219-11",
-          "./app/static/js/ui/publication.js": "./app/static/js/ui/publication.js?v=20261219-11"
+          "./app/static/js/data/usa-jamaat-calendar-2027.js": "./app/static/js/data/usa-jamaat-calendar-2027.js?v=20261219-12",
+          "./app/static/js/features/schedule.js": "./app/static/js/features/schedule.js?v=20261219-12",
+          "./app/static/js/ui/publication.js": "./app/static/js/ui/publication.js?v=20261219-12"
         }
       }
     </script>
-    <script type="module" src="app/static/js/static-app.js?v=20261219-11"></script>
+    <script type="module" src="app/static/js/static-app.js?v=20261219-12"></script>
   </body>
 </html>

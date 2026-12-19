@@ -1,8 +1,14 @@
+import { nearby } from './edges.js';
+import { swatch, styleOf } from './swatch.js';
 import { themes, packWeek, offsetOf } from '../features/program.js';
 import { labelFor, shortDate, localBreak } from '../features/schedule.js';
 import { enableEventDrag } from './drag.js';
 
 function colors(node, it) {
+  if (it.paint) {
+    swatch(node, it.paint, !node.classList.contains('programBand'));
+    return;
+  }
   const t = themes.find((t) => t[0] === it.program.theme) || themes[0];
   node.style.setProperty('--programColor', t[2]);
   node.style.setProperty('--programTint', t[3]);
@@ -19,7 +25,11 @@ function rangeText(a, b) {
 }
 export function hasSession(it) {
   if (!it.session || it.session.hidden || it.event.info?.cancelled) return false;
-  return it.session.dayOff || (it.program.layout === 'daily' && (it.detail || it.session.private));
+  return (
+    it.session.dayOff ||
+    it.sessions?.some((s) => s.cancelled) ||
+    (it.program.layout === 'daily' && (it.detail || it.session.private))
+  );
 }
 export function dailyChip(node, it) {
   const s = it.session;
@@ -27,8 +37,26 @@ export function dailyChip(node, it) {
   node.classList.add('programDay');
   node.dataset.key = it.occurrenceKey;
   node.title = [it.event.title, it.when, s.activity, s.location].filter(Boolean).join('\n');
+  if (it.sessions?.length > 1 && !s.dayOff) {
+    for (const x of it.sessions)
+      node.append(
+        tag(
+          'span',
+          'sessionPiece',
+          [
+            x.private || it.event.visibility === 'private' ? 'Private' : '',
+            x.cancelled ? 'Cancelled' : '',
+            x.detail,
+          ]
+            .filter(Boolean)
+            .join(' · '),
+        ),
+      );
+    node.title = it.detail;
+    return;
+  }
   if (s.private || it.event.visibility === 'private') node.append(tag('b', 'flag', 'Private '));
-  if (s.dayOff) node.append(tag('b', 'dayOff', 'Cancelled · ' + (it.short || it.event.title)));
+  if (s.dayOff || s.cancelled) node.append(tag('b', 'dayOff', 'Cancelled · ' + (it.short || it.event.title)));
   else {
     if (s.startTime) node.append(tag('strong', 'sessionTime', it.when));
     if (s.activity) node.append(tag('span', 'activity', s.activity));
@@ -46,13 +74,30 @@ function drawKey(body, rows, open, context) {
       if (!entries.has(it.keyNumber)) entries.set(it.keyNumber, []);
       entries.get(it.keyNumber).push(it);
     }
-  if (!entries.size) return;
+  const paints = new Map();
+  for (const x of Object.values(rows).flat())
+    if (x.paint?.name) paints.set(JSON.stringify(x.paint), x.paint);
+    else if (x.program && x.event.info?.program?.styled) {
+      const p = styleOf(x);
+      paints.set(JSON.stringify(p), p);
+    }
+  if (!entries.size && !paints.size) return;
   const key = tag('div', 'programKey');
+  if (paints.size) {
+    const legend = tag('div', 'styleLegend');
+    for (const p of paints.values()) {
+      const node = tag('span', '', p.name);
+      swatch(node, p);
+      legend.append(node);
+    }
+    key.append(legend);
+  }
   for (const [num, items] of entries) {
     const first = items[0],
       e = first.event,
       row = tag('div', 'keyRow');
     colors(row, first);
+    row.dataset.ref = num;
     const title = tag('button', 'keyTitle', (e.info?.cancelled ? 'Cancelled · ' : '') + e.title);
     title.prepend(tag('b', 'keyNumber', num));
     const bind = (n, it) => {
@@ -84,6 +129,7 @@ function drawKey(body, rows, open, context) {
         tag('b', '', (end === it.occurrenceDate ? shortDate(end) : rangeText(it.occurrenceDate, end)) + '  '),
       );
       bind(part, it);
+      part.dataset.to = end;
       row.append(part);
     }
     key.append(row);
@@ -109,8 +155,11 @@ function handle(button, it, side) {
     const cells = [...sheet.querySelectorAll('.day-cell[data-in-month="true"]')];
     const event = it.event;
     let date;
+    const adjacent = nearby(cells, side);
     const move = (ev) => {
-      const cell = document.elementsFromPoint(ev.clientX, ev.clientY).find((n) => cells.includes(n));
+      const cell =
+        adjacent.get(ev.clientX, ev.clientY) ||
+        document.elementsFromPoint(ev.clientX, ev.clientY).find((n) => cells.includes(n));
       date = cell?.dataset.date;
       const a = side === 'start' ? date : event.startDate,
         b = side === 'end' ? date : event.endDate;
@@ -120,11 +169,12 @@ function handle(button, it, side) {
       hint.hidden = false;
       hint.textContent = date
         ? rangeText(a, b) + ' · ' + (offsetOf(a, b) + 1) + ' day(s)'
-        : 'Choose a date inside this month in order';
+        : 'Choose a date in order · move to an edge for the next week';
       hint.style.left = Math.max(8, Math.min(innerWidth - 325, ev.clientX + 14)) + 'px';
       hint.style.top = Math.max(8, ev.clientY - 50) + 'px';
     };
     const stop = () => {
+      adjacent.stop();
       sheet.classList.remove('resizingProgram');
       cells.forEach((n) => n.classList.remove('resizePreview'));
       button.draggable = true;
@@ -173,6 +223,7 @@ export function drawBands(body, weekDates, rows, open, context, drop, decorate, 
       }
     runs.push(...packWeek(list));
   }
+  const headings = new Set();
   for (const { i, col, last, item, same, days, lane } of runs) {
     const btn = tag('button', 'weekband programBand');
     btn.type = 'button';
@@ -180,9 +231,13 @@ export function drawBands(body, weekDates, rows, open, context, drop, decorate, 
     btn.style.setProperty('--lane', lane);
     const start = localBreak(item.event) ? '2027-02-08' : item.event.startDate;
     const end = localBreak(item.event) ? '2027-03-09' : item.event.endDate;
-    const left = start < days[col],
-      right = end > days[last],
-      name = item.short || labelFor(item.event);
+    const breaks = item.event.info?.program?.days;
+    const left = start < days[col] && !breaks?.[offsetOf(start, days[col]) - 1]?.gap,
+      right = end > days[last] && !breaks?.[offsetOf(start, days[last]) + 1]?.gap,
+      name =
+        (item.parallel && !headings.has(i + '|' + item.parallel) ? item.parallel + ' / ' : '') +
+        (item.compact ? '' : item.short || labelFor(item.event));
+    if (item.parallel) headings.add(i + '|' + item.parallel);
     const where = rangeText(start, end);
     const busy = col === last && rows[days[col]].filter((it) => it.program).length >= 3;
     const dates =
@@ -192,11 +247,16 @@ export function drawBands(body, weekDates, rows, open, context, drop, decorate, 
           ? ' · Day ' + item.dayNumber + ' of ' + (offsetOf(start, end) + 1)
           : ' · ' + where;
     const number = item.keyNumber ? '#' + item.keyNumber + '  ' : '';
-    const bar = (left ? '← ' : '') + number + name + dates + (right ? ' →' : '');
+    const bar = (left ? '← ' : '') + name + (item.compact ? '' : dates) + (right ? ' →' : '');
     decorate(btn, { ...item, session: null, cancelled: !!item.event.info?.cancelled }, bar);
     btn.style.removeProperty('background-color');
     colors(btn, item);
-    btn.prepend(tag('u', ''));
+    btn.dataset.series = item.seriesKey;
+    if (item.keyNumber) {
+      btn.dataset.ref = item.keyNumber;
+      btn.prepend(tag('b', 'jumpRef', number.trim() + ' '));
+    }
+    if (!item.paint) btn.prepend(tag('u', ''));
     btn.title =
       'Drag either end to resize · Right-click for layout and days\n' + where + ' · ' + item.event.title;
     btn.setAttribute(
@@ -235,6 +295,23 @@ export function drawBands(body, weekDates, rows, open, context, drop, decorate, 
     body.append(btn);
   }
   drawKey(body, rows, open, context);
+  if (open)
+    for (const n of body.parentElement.querySelectorAll('.jumpRef,.keyNumber')) {
+      const from = n.closest('[data-ref]'),
+        all = [...body.parentElement.querySelectorAll('[data-ref="' + from.dataset.ref + '"]')];
+      const mark = (v) => all.forEach((x) => x.classList.toggle('referenceHover', v));
+      n.onpointerenter = () => mark(true);
+      n.onpointerleave = () => mark(false);
+      n.onpointerdown = (e) => e.stopPropagation();
+      n.onclick = (e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        const dest = all.find((x) => x.classList.contains('keyRow') !== from.classList.contains('keyRow'));
+        dest?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        mark(true);
+        setTimeout(() => mark(false), 1800);
+      };
+    }
 }
 // Measure wrapped labels after column widths settle. Only occupied columns reserve that height.
 export function fitBands(grid, manual = false) {

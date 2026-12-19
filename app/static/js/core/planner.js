@@ -1,3 +1,4 @@
+import {bindWorkbench} from '../ui/workbench.js';
 import {bindPrograms} from '../ui/program-editor.js';
 import {bindDesk} from '../ui/desk.js';
 import {bindStudio} from '../ui/studio.js';
@@ -101,7 +102,7 @@ export function setup(api) {
   api.notice = notify;
   bindEditing(state, api);
   bindRecovery(state, api);
-  bindPublication(state, api);bindStudio(state,api);bindDesk(state,api);bindPrograms(state,api);
+  bindPublication(state, api);bindStudio(state,api);bindDesk(state,api);bindPrograms(state,api);bindWorkbench(state,api);
   el('closeSide').onclick = () => el('sidePanel').classList.add('d-none');
   el('dismissUndo').onclick = () => (el('undoBanner').hidden = true);
   const step = (redo) => {

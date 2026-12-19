@@ -1,3 +1,4 @@
+import {expandDay} from './program.js';
 import { shift, endOfMonth, shortDate, makeSchedule } from './schedule.js';
 export const ordered = (rows) =>
   Object.keys(rows)
@@ -81,7 +82,7 @@ export function checks(doc, config = {}) {
   for (const [day, items] of Object.entries(rows)) {
     const busy = [],
       seen = new Map();
-    for (const it of items) {
+    for (const it of items.flatMap(expandDay)) {
       const e = it.session ? {...it.event,...it.session} : it.event;
       if (it.cancelled) continue;
       const k = clean(e.title) + '|' + (e.startTime || '');
@@ -137,11 +138,11 @@ export function checks(doc, config = {}) {
 }
 export function publicList(doc, filter) {
   const out = [];
-  for (const it of ordered(makeSchedule({...doc,community:true}, filter))) {
+  for (const it of ordered(makeSchedule({...doc,community:true}, filter)).flatMap(expandDay)) {
     const e = it.event;
     if (e.visibility === 'private') continue;
     out.push({
-      key: e.info?.origin || it.seriesKey,
+      key: (e.info?.origin || it.seriesKey)+(it.sessionId?'~'+it.sessionId:''),
       day: it.occurrenceDate,
       title: it.session?.title || e.title,
       when: it.when,
@@ -186,7 +187,7 @@ export const nationalFields = (e) =>
     ]),
   );
 export function inherited(info = {}) {
-  const { origin, national, base, parent, cancelled, log, ...copy } = info;
+  const { origin, national, base, parent, cancelled, log, grouped,...copy } = info;
   return structuredClone(copy);
 }
 export function rangeFits(e, month) {

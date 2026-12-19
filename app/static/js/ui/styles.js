@@ -1,0 +1,299 @@
+import { el, esc, panel, close } from './planner.js';
+import { series, ordered } from '../features/planning.js';
+import { themes, patterns, typeOf, programFor } from '../features/program.js';
+import { shortDate, shift } from '../features/schedule.js';
+import { swatch, styleOf, preset, rgb } from './swatch.js';
+const types = {
+  local: 'Local events',
+  national: 'USA Jamaat',
+  academy: 'Tahir Academy',
+  nhl: 'Sabres',
+  nfl: 'Bills',
+};
+const opt = (k, v = k) => `<option value="${esc(k)}">${esc(v)}</option>`;
+function bands(state, api) {
+  const prefs = state.doc.settings,
+    all = series(state.rows).filter((x) => x.program),
+    ids = all.map((x) => x.seriesKey),
+    order = [...new Set([...(prefs.bandOrder || []), ...ids])],
+    groups = { ...prefs.parallel };
+  if (!all.length) return panel('Banner order', '<p>No multi-day programs in this view.</p>');
+  const weeks = [
+    ...new Set(
+      ordered(state.rows)
+        .filter((i) => i.program)
+        .map((i) => shift(i.occurrenceDate, -new Date(i.occurrenceDate + 'T12:00Z').getUTCDay())),
+    ),
+  ];
+  const name = (k) => all.find((i) => i.seriesKey === k).event.title;
+  panel(
+    'Banner order & parallel programs',
+    `<p>Drag or use the arrows. Overlapping banners keep the same order through the month.</p><select id="weekBand">${weeks.map((d) => opt(d, shortDate(d) + ' – ' + shortDate(shift(d, 6)))).join('')}</select><div id="sortBands"></div><p>Check two or more programs to share a heading. Their separate lines follow audience filters.</p><div class="panelActions"><input id="headingName" placeholder="Summer camps" maxlength="40"><button id="linkHeading">Assign heading</button><button id="unlinkHeading">Separate</button></div><div class="panelActions"><button id="saveOrder" class="primary">Save month order</button></div>`,
+  );
+  const selected = new Set();
+  function render() {
+    const w = el('weekBand').value,
+      keys = new Set(
+        ordered(state.rows)
+          .filter((i) => i.program && i.occurrenceDate >= w && i.occurrenceDate <= shift(w, 6))
+          .map((i) => i.seriesKey),
+      );
+    const list = order.filter((k) => keys.has(k));
+    let source;
+    const move = (a, b) => {
+      if (!a || !b || a === b) return;
+      const to = order.indexOf(b);
+      order.splice(order.indexOf(a), 1);
+      order.splice(to, 0, a);
+      render();
+    };
+    el('sortBands').innerHTML = list
+      .map(
+        (k, i) =>
+          `<div class="sortBand" draggable="true"><label><input type="checkbox" ${selected.has(k) ? 'checked' : ''}> ⠿ ${esc(groups[k] ? groups[k] + ' · ' : '')}${esc(name(k))}</label><button aria-label="Move up">↑</button><button aria-label="Move down">↓</button></div>`,
+      )
+      .join('');
+    [...el('sortBands').children].forEach((n, i) => {
+      const k = list[i];
+      n.ondragstart = (e) => {
+        source = k;
+        e.dataTransfer.setData('text/plain', name(k));
+      };
+      n.ondragover = (e) => e.preventDefault();
+      n.ondrop = (e) => {
+        e.preventDefault();
+        move(source, k);
+      };
+      n.querySelector('input').onchange = (e) => (e.target.checked ? selected.add(k) : selected.delete(k));
+      n.children[1].onclick = () => move(k, list[i - 1]);
+      n.children[2].onclick = () => move(k, list[i + 1]);
+    });
+  }
+  el('weekBand').onchange = render;
+  render();
+  el('linkHeading').onclick = () => {
+    const title = el('headingName').value.trim();
+    if (selected.size < 2 || !title) return alert('Select two programs and enter a heading.');
+    for (const k of selected) groups[k] = title;
+    render();
+  };
+  el('unlinkHeading').onclick = () => {
+    for (const k of selected) delete groups[k];
+    render();
+  };
+  el('saveOrder').onclick = () => {
+    if (!api.editable()) return;
+    Object.assign(prefs, { parallel: groups, bandOrder: order });
+    close();
+    api.save('banner-order');
+  };
+}
+function simulate(color, mode) {
+  const [r, g, b] = rgb(color);
+  if (mode === 'Gray') return Array(3).fill(0.299 * r + 0.587 * g + 0.114 * b);
+  if (mode === 'Protanopia') return [0.57 * r + 0.43 * g, 0.56 * r + 0.44 * g, 0.24 * g + 0.76 * b];
+  if (mode === 'Deuteranopia') return [0.625 * r + 0.375 * g, 0.7 * r + 0.3 * g, 0.3 * g + 0.7 * b];
+  return [r, g, b];
+}
+function collisions(state, api) {
+  panel(
+    'Check overlapping styles',
+    '<p>Approximate color previews for neighboring or overlapping programs. Different patterns provide another way to distinguish them.</p><select id="simulate">' +
+      ['Gray', 'Protanopia', 'Deuteranopia', 'Original'].map((k) => opt(k)).join('') +
+      '</select><div id="similar"></div>',
+  );
+  const draw = () => {
+    const root = el('similar'),
+      mode = el('simulate').value,
+      seen = new Set();
+    root.replaceChildren();
+    for (const [day, items] of Object.entries(state.rows))
+      for (const a of items)
+        for (const b of [...items, ...(state.rows[shift(day, 1)] || [])]) {
+          if (a.seriesKey === b.seriesKey || !(a.program || a.paint) || !(b.program || b.paint)) continue;
+          const pair = [a.seriesKey, b.seriesKey].sort().join('|');
+          if (seen.has(pair)) continue;
+          seen.add(pair);
+          const pa = styleOf(a),
+            pb = styleOf(b),
+            u = simulate(pa.color, mode),
+            v = simulate(pb.color, mode);
+          if (Math.hypot(...u.map((val, i) => val - v[i])) > 64 || pa.pattern !== pb.pattern) continue;
+          const row = document.createElement('section'),
+            proposed = {
+              ...pb,
+              pattern: pa.pattern === 'dots' ? 'stripes' : 'dots',
+              strength: 36,
+              place: 'whole',
+            };
+          row.innerHTML = `<p>${shortDate(day)} · Similar in ${mode}</p><div class="stylePreview"></div><div class="stylePreview"></div><small>Suggested pattern</small><div class="stylePreview"></div><button>Use ${proposed.pattern}</button>`;
+          [pa, pb, proposed].forEach((p, i) => {
+            const n = row.querySelectorAll('.stylePreview')[i];
+            n.textContent = (i ? b : a).event.title;
+            swatch(n, {
+              ...p,
+              color: '#' + (i ? v : u).map((x) => Math.round(x).toString(16).padStart(2, '0')).join(''),
+            });
+          });
+          row.querySelector('button').onclick = () => {
+            if (!api.editable()) return;
+            api.desk.eventInfo(b, { paint: proposed });
+            api.save('event-style');
+            draw();
+          };
+          root.append(row);
+        }
+    if (!root.children.length) root.textContent = 'No similar adjacent styles detected for this preview.';
+  };
+  el('simulate').onchange = draw;
+  draw();
+}
+export function bindStyles(state, api, selected) {
+  let brush, repeat;
+  const indicator = document.createElement('button');
+  indicator.hidden = true;
+  indicator.className = 'brushNotice no-print';
+  document.body.append(indicator);
+  const off = () => {
+    brush = null;
+    indicator.hidden = true;
+    document.body.classList.remove('painting');
+  };
+  indicator.onclick = off;
+  api.paint = (it, keep = false, p = styleOf(it)) => {
+    if (!api.editable()) return;
+    brush = p;
+    repeat = keep;
+    indicator.hidden = false;
+    indicator.textContent = (keep ? 'Painting continuously' : 'Paint one event') + ' · Esc to stop';
+    document.body.classList.add('painting');
+  };
+  window.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.key === 'Escape') off();
+    },
+    true,
+  );
+  el('calendarSheet').addEventListener(
+    'click',
+    (e) => {
+      if (!brush) return;
+      const key = e.target.closest('[data-key]')?.dataset.key,
+        it = ordered(state.rows).find((x) => x.occurrenceKey === key);
+      if (!it) return;
+      e.stopImmediatePropagation();
+      e.preventDefault();
+      if (api.editable()) {
+        api.desk.eventInfo(it, { paint: brush });
+        api.save('event-paint');
+      }
+      if (!repeat) off();
+    },
+    true,
+  );
+  el('styleDesk').onclick = () => api.styles(selected());
+  api.styles = (it, tab) => {
+    if (tab === 'bands') return bands(state, api);
+    const list = series(state.rows),
+      prefs = state.doc.settings;
+    const choices = [...themes.map(preset), ...(api.desk.config.customStyles || [])];
+    const dialog = panel(
+      'Colors & patterns',
+      `<div class="panelActions"><button id="orderBands">Banner order & headings</button><button id="styleCheck">Check similar styles</button></div>
+ <div class="stylePreview" id="styleSample"></div>
+ <div class="styleSwatches">${choices.map((p) => `<button>${esc(p.name)}</button>`).join('')}</div>
+ <section class="paintFields">
+ <label>Legend label<input id="styleName" maxlength="28"></label><label>Color<input id="styleColor" type="color"></label>
+ <label>Pattern<select id="stylePattern">${patterns.map((k) => opt(k)).join('')}</select></label>
+ <label>Placement<select id="stylePlace">${opt('whole', 'Entire bar') + opt('top', 'Top stripe') + opt('left', 'Left tab')}</select></label>
+ <label>Size<input id="styleSize" type="range" min="5" max="24"></label><label>Intensity<input id="styleStrength" type="range" min="6" max="55"></label></section>
+ <div class="panelActions"><button id="keepStyle">☆ Save favorite</button><button id="paintOnce" title="Double-click to paint repeatedly"><i class="bi bi-brush"></i> Paintbrush</button></div>
+ <label>Apply to<select id="targetStyle">${it ? opt('one', it.event.title) : ''}${Object.entries(types)
+   .map(([k, v]) => opt(k, 'Rule · ' + v))
+   .join(
+     '',
+   )}</select></label><p id="styleCount"></p><div class="panelActions"><button id="resetStyle">Clear override</button><button id="saveStyle" class="primary">Apply style</button></div>`,
+    );
+    const props = ['Name', 'Color', 'Pattern', 'Place', 'Size', 'Strength'];
+    const read = () => Object.fromEntries(props.map((k) => [k.toLowerCase(), el('style' + k).value]));
+    const preview = () => {
+      const k = el('targetStyle').value,
+        targets =
+          k === 'one'
+            ? [it]
+            : list.filter(
+                (i) =>
+                  typeOf(i) === k &&
+                  !i.event.info?.paint &&
+                  !(i.event.info?.program?.styled ?? !!i.event.info?.program?.theme) &&
+                  !i.event.color,
+              );
+      const n = el('styleSample');
+      n.textContent = (targets[0] || it || list[0])?.event.title || 'Weekend retreat';
+      swatch(n, read());
+      el('styleCount').textContent =
+        targets.length +
+        (targets.length === 1 ? ' event' : ' events') +
+        ' in view · ' +
+        (k === 'one' ? 'Applies to the entire event.' : 'Month rule · individual styles stay in place.');
+      el('resetStyle').textContent = k === 'one' ? 'Use month rule' : 'Remove rule';
+    };
+    const fill = (p) => {
+      for (const k of props) el('style' + k).value = p[k.toLowerCase()];
+      preview();
+    };
+    dialog.querySelectorAll('.styleSwatches button').forEach((n, i) => {
+      swatch(n, choices[i]);
+      n.onclick = () => fill(choices[i]);
+    });
+    const target = el('targetStyle');
+    target.onchange = () =>
+      fill(target.value === 'one' ? styleOf(it) : prefs.styleRules?.[target.value] || choices[0]);
+    dialog.querySelector('.paintFields').oninput = preview;
+    target.onchange();
+    el('keepStyle').onclick = () => {
+      const k = target.value;
+      const p = read();
+      if (!p.name.trim()) return alert('Name this template.');
+      const old = api.desk.config.customStyles || [];
+      api.desk.settings({ customStyles: [...old.filter((x) => x.name !== p.name), p] });
+      api.styles(it);
+      el('targetStyle').value = k;
+      fill(p);
+    };
+    let timer;
+    el('paintOnce').onclick = (e) => {
+      clearTimeout(timer);
+      const p = read(),
+        keep = e.detail > 1;
+      timer = setTimeout(
+        () => {
+          close();
+          api.paint(it, keep, p);
+        },
+        keep ? 0 : 280,
+      );
+    };
+    el('orderBands').onclick = () => bands(state, api);
+    el('styleCheck').onclick = () => collisions(state, api);
+    function apply(p) {
+      if (!api.editable()) return;
+      if (target.value === 'one') {
+        const patch = { paint: p };
+        if (!p && it.program)
+          patch.program = {
+            ...programFor(it.event),
+            styled: false,
+            theme: it.isUsaJamaat ? 'denim' : 'lagoon',
+            pattern: 'solid',
+          };
+        api.desk.eventInfo(it, patch);
+      } else (prefs.styleRules ??= {})[target.value] = p;
+      close();
+      api.save('event-style');
+    }
+    el('saveStyle').onclick = () => apply(read());
+    el('resetStyle').onclick = () => apply(null);
+  };
+}

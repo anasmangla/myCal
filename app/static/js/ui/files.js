@@ -1,3 +1,4 @@
+import {numberKeys} from '../features/program.js';
 import { esc, panel, el, close } from './planner.js';
 import { catalog, readFile, storeFile } from '../storage/library.js';
 import { downloadBlob } from './community.js';
@@ -14,7 +15,7 @@ const hash = async (data) =>
 export async function releaseSnapshot(doc, filter, settings, brand) {
   const rows = publicList(doc, filter),
     days = {};
-  for (const it of ordered(makeSchedule(doc, filter))) {
+  const schedule=makeSchedule(doc,filter),references=numberKeys(schedule,doc.settings.shared?.references?.[filter]);for (const it of ordered(schedule)) {
     const e = it.event;
     (days[it.occurrenceDate] ??= []).push([
       it.seriesKey,
@@ -25,7 +26,7 @@ export async function releaseSnapshot(doc, filter, settings, brand) {
       e.title,
       e.location,
       it.cancelled,
-      e.color,
+      e.color,...(it.paint?[it.paint]:[]),
       e.audience,
       ...(it.program ? [it.program,it.keyNumber,it.detail] : []),
     ]);
@@ -40,14 +41,14 @@ export async function releaseSnapshot(doc, filter, settings, brand) {
   const { shared, reviews, acceptedChecks, presentation, hiddenMeta, ...style } = doc.settings;
   const { format, batch, filter: audience, ...visual } = settings;
   const layout = await hash([doc.title, style, brand, visual, hiddenMeta?.holidays, hiddenMeta?.islamic]);
-  return { filter, rows, dates, layout, proofLeagues: doc.proofLeagues, settings };
+  return { references,filter, rows, dates, layout, proofLeagues: doc.proofLeagues, settings };
 }
 export async function changedRelease(state, api, file) {
   const changed = new Set();
   let appearance = false;
   for (const original of file.copies) {
     const doc = api.publicCopy(state.doc, false, original.settings.images);
-    doc.proofLeagues = original.proofLeagues;
+    doc.compact=original.settings.compact;doc.proofLeagues = original.proofLeagues;
     doc.showUrdu = original.settings.bilingual;
     const current = await releaseSnapshot(doc, original.filter, original.settings, api.layout());
     for (const day of new Set([...Object.keys(original.dates), ...Object.keys(current.dates)])) {
@@ -98,6 +99,7 @@ export function bindFiles(state, api) {
       filter,
       proofLeagues,
       ...settings,
+      references:{...old?.references,...Object.fromEntries(file.copies.map(c=>[c.filter,c.references||old?.references?.[c.filter]||{}]))},
       audiences: file.copies.map((c) => c.filter),
     });
   };

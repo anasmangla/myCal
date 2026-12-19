@@ -528,7 +528,7 @@ function renderUnscheduled() {
 function rerender() {
   syncTitle();
   syncSports(appState,api);
-  appState.rows=makeSchedule(appState.doc,appState.filter);
+  const viewDoc=api.editorDoc?.(appState.doc)||appState.doc;appState.rows=makeSchedule(viewDoc,viewDoc.solo?'All':appState.filter);
   renderHiddenItemsUI();
   syncDateInputsToMonth();
   document.getElementById('monthYearSelect').value = `${appState.view.year}-${String(appState.view.month).padStart(2, '0')}`;
@@ -536,7 +536,7 @@ function rerender() {
   document.getElementById('holidaysToggle').checked = appState.doc.settings.showUSHolidays;
   document.getElementById('usaJamaatToggle').checked = appState.doc.settings.showUsaJamaat !== false;
   renderCalendar({
-    state: appState,
+    state: viewDoc===appState.doc?appState:{...appState,doc:viewDoc,filter:viewDoc.solo?'All':appState.filter},
     onDay: api.day, onInspect: api.openFromGrid||api.inspect,
     audienceColors: mergedAudienceColors(),
     onSelectDate: ({ date, inMonth }) => {
@@ -1091,7 +1091,7 @@ function deleteUserEvent(eventId, occurrenceDate = '', deleteMode='single') {
 
 function setLastSaved(ts) {appState.lastSavedAt=ts; showSaved()}
 function schedulePersist(doc,reason,cb){
-  if(doc.settings.approved && reason!=='lock-month' && reason!=='share-edition'){
+  if(doc.settings.approved && reason!=='lock-month' && reason!=='share-edition'&&reason!=='promote-correction'){
     api.revertLocked();return;
   }
   checkpoint(doc,reason);
@@ -1159,7 +1159,7 @@ function openEventModal(payload) {
   el('deleteEventBtn').textContent=supportsScopedAction(sourceEvent,occurrenceDate)?'Delete entire series':'Delete event';
   api.eventExtras(modalEvent,payload.copy);
   el('eventForm').dataset.park=payload.parkId||'';
-  api.startDrawer?.(sourceEvent,occurrenceDate,payload);api.startProgram(modalEvent,occurrenceDate);eventModal.show();
+  api.startDrawer?.(sourceEvent,occurrenceDate,payload);api.startProgram(modalEvent.recovered&&modalEvent.anchor?{...modalEvent,startDate:modalEvent.anchor}:modalEvent,occurrenceDate);eventModal.show();
 }
 
 function monthBoundsIso() {
@@ -1258,12 +1258,12 @@ function snapshot(doc,filter=appState.filter){
   const warning=el('calendarFitWarning'),message=warning.textContent;
   wrapper.hidden=false;
   el('calendarSheet').classList.add('sizing');
-  const state={...appState,doc,filter,rows:makeSchedule(doc,filter),editingCell:null,activeDate:null};
+  const [year,month]=doc.month.split('-').map(Number); const state={...appState,view:{year,month},doc,filter,rows:makeSchedule(doc,filter),editingCell:null,activeDate:null};
   try{
     renderCalendar({state,audienceColors:mergedAudienceColors()});
     applyCalendarAutoFit();
     const sheet=el('calendarSheet').cloneNode(true);
-    sheet.querySelector('#sourceLine').classList.add('stamp');
+    sheet.querySelector('#calendarTitle').textContent=doc.title;sheet.querySelector('#sourceLine').classList.add('stamp');
     sheet.querySelectorAll('.no-print, input, .date-action-btn').forEach(n=>n.remove());
     sheet.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));
     sheet.removeAttribute('id');
@@ -1296,7 +1296,7 @@ const api={
     if(scope==='single' && it.program){
       const d=singleDay(it.event,it.occurrenceDate);
       Object.assign(draft,{title:d.title,startTime:d.startTime,endTime:d.endTime,location:d.location,visibility:d.visibility,allDay:d.allDay});
-      delete draft.info.program;
+      if(d.info?.program?.single)draft.info.program=d.info.program;else delete draft.info.program;
       if(d.info?.cancelled)draft.info.cancelled=true;
     }
     return draft;
@@ -1305,8 +1305,8 @@ const api={
     if(it.isUsaJamaat||it.event.league)return openBuiltinOverrideEditor(api.original(it,scope));
     openEventModal({eventId:it.sourceEventId,occurrenceDate:it.occurrenceDate,scope});
   },
-  copyDrop(it,target,scope){
-    const source=it.isUsaJamaat||it.event.league?api.original(it,scope):it.event;
+  copyDrop(it,target,scope,mapped){
+    const source=mapped||(it.isUsaJamaat||it.event.league?api.original(it,scope):it.event);
     const src=scope==='all'?source:singleDay(source,it.occurrenceDate);
     const shift=getSpanDays(it.occurrenceDate,target)-1;
     const whole=scope==='all';
@@ -1395,8 +1395,9 @@ function bindMainUI() {
     if(!api.editable())return;
     const {program,labels,error}=api.readProgram();
     if(error)return invalid(error);
+    if(program?.timing==='daily'&&el('endTime').value&&el('endTime').value<=el('startTime').value)return invalid('For overnight hours select Continuous timing.');
     const info=api.readExtras();
-    if(program)info.program=program;
+    if(program){info.program=program;if(program.resetPaint){delete info.paint;delete program.resetPaint}}
     else delete info.program;
     const payload = normalizeEvent({
       info,

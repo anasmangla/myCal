@@ -1,3 +1,4 @@
+import {swatch} from './swatch.js';
 import {drawBands} from './program-view.js';
 import {enableEventDrag} from './drag.js';
 import { isoDate } from '../utils/dates.js';
@@ -61,6 +62,7 @@ export function decorate(chip, it, bar = '') {
   if (!bar && it.when === 'Time to be announced' && it.event.startDate === it.event.endDate)
     chip.innerHTML += ' <span class="tba">· Time TBA</span>';
   if (it.kind === 'Personal') chip.style.backgroundColor = it.color;
+ if(!bar&&it.paint)swatch(chip,it.paint);
 }
 export function paintBars(grid,rows,open,context,drop,editable) {
   drawBands(el('calendarBody'),grid.map(week=>week.map(isoDate)),rows,open,context,drop,decorate,editable);
