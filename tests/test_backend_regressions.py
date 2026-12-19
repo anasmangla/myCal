@@ -219,6 +219,29 @@ class BackendRegressionTests(unittest.TestCase):
             )
         )
 
+    def test_2027_usa_jamaat_feed(self) -> None:
+        with self.app.app_context():
+            for month, expected in [(2, 'Day 1: Ramadan'), (3, 'Day 30: Ramadan')]:
+                context = month_context(2027, month, include_holidays=False)
+                day = '2027-02-08' if month == 2 else '2027-03-09'
+                self.assertIn(expected, [item['label'] for item in context['occurrences'][day]])
+            april = month_context(2027, 4, include_holidays=False)
+            hidden = month_context(2027, 4, include_holidays=False, include_usa_jamaat=False)
+        self.assertEqual(hidden['occurrences'], {})
+        events = {item['title']: item for item in april['occurrences']['2027-04-18']}
+        self.assertIn('Tahir Academy', events)
+        self.assertEqual(events['Shura Orientation']['start_time'], '20:30')
+        self.assertEqual(events['Shura Orientation']['end_time'], '21:30')
+        self.assertEqual(events['Shura Orientation']['location'], 'Zoom Meeting')
+
+    def test_2027_usa_jamaat_export_times(self) -> None:
+        response = self.client.get('/data/export.ics?month_year=2027-04&usa_jamaat=1')
+        self.assertEqual(response.status_code, 200)
+        content = response.get_data(as_text=True)
+        self.assertIn('DTSTART:20270417T190000', content)
+        self.assertIn('DTSTART:20270418T203000', content)
+        self.assertIn('DTEND:20270418T213000', content)
+
     def test_export_ics_can_include_usa_jamaat_feed(self) -> None:
         response = self.client.get('/data/export.ics?month_year=2026-01&holidays=0&usa_jamaat=1')
         self.assertEqual(response.status_code, 200)

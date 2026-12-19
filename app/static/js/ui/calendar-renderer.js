@@ -219,7 +219,7 @@ export function renderCalendar({
   const userEvents = visibleEventMap(state.doc.events, visibleStart, visibleEnd, audienceColors);
   const usaJamaatEvents = state.doc.settings?.showUsaJamaat === false
     ? {}
-    : visibleUsaJamaatEventMap(visibleStart, visibleEnd, hiddenUsaJamaatOccurrences, hiddenUsaJamaatSeries);
+    : visibleUsaJamaatEventMap(visibleStart, visibleEnd, hiddenUsaJamaatOccurrences, hiddenUsaJamaatSeries, state.doc.events);
   const events = mergeOccurrenceMaps(userEvents, usaJamaatEvents);
   const hiddenHolidayDates = new Set(state.doc.settings?.hiddenMeta?.holidays || []);
   const hiddenIslamicDates = new Set(state.doc.settings?.hiddenMeta?.islamic || []);
@@ -450,7 +450,7 @@ export function renderCalendar({
         } else {
           chip.textContent = item.displayText;
         }
-        chip.title = item.title || item.displayText;
+        chip.title = item.isUsaJamaat ? [item.title, item.notes].filter(Boolean).join('\n') : item.title || item.displayText;
         chip.addEventListener('click', (event) => {
           event.preventDefault();
           event.stopPropagation();
@@ -544,7 +544,7 @@ export function renderCalendar({
       if (inMonth) {
         const lines = [];
         const holidayLabel = holidays.get(key);
-        if (holidayLabel && !hiddenHolidayDates.has(key)) {
+        if (holidayLabel && !hiddenHolidayDates.has(key) && !usaJamaatEvents[key]?.some((item) => item.federalHoliday)) {
           lines.push(`<span class="calendar-meta-line us-holiday-note">${escapeHtml(holidayLabel)}</span>`);
         }
         if (state.doc.settings.showIslamicDates && !hiddenIslamicDates.has(key)) {

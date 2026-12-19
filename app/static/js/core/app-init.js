@@ -17,7 +17,7 @@ import { getSpanDays } from '../features/events.js';
 import { bindSidePanel } from '../ui/sidepanel.js';
 import { printCalendar, exportCalendarImage } from '../features/print-export.js';
 import { searchDocument } from '../features/search.js';
-import { USA_JAMAAT_EVENTS_2026 } from '../data/usa-jamaat-calendar-2026.js';
+import { usaJamaatSeriesLookup } from '../features/usa-jamaat.js';
 
 let eventModal;
 let activeDateContext = '';
@@ -34,7 +34,6 @@ const FONT_PRESETS = {
 };
 const LEGACY_REM_TO_PT = 12;
 const monthDateFormatter = new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
-const usaJamaatSeriesLookup = new Map(USA_JAMAAT_EVENTS_2026.map((event) => [event.id, event]));
 const defaultThemeSettings = {
   outsideMonthColor: '#f5f5f5',
   weekendHolidayColor: '#d9d9d9',
@@ -294,6 +293,12 @@ function applyCalendarAutoFit() {
   });
   const rowTemplate = buildTrackTemplate(rowNeeds, availableHeight, { minFactor: 0.74, maxFactor: 1.7 });
   if (rowTemplate) monthGrid.style.gridTemplateRows = rowTemplate;
+
+  // Let crowded weeks borrow unused height without growing the printable page.
+  if (cells.some(cellStillOverflows)) {
+    monthGrid.style.gridTemplateRows = `repeat(${rowNeeds.length}, minmax(max-content, 1fr))`;
+    if (monthGrid.scrollHeight > availableHeight + 1) monthGrid.style.gridTemplateRows = rowTemplate;
+  }
 
   const overflowDates = [];
   cells.forEach((cell) => {
@@ -868,8 +873,8 @@ function usaJamaatOverrideDraft({ occurrenceDate, seriesKey, occurrenceKey, scop
     title: source?.title || activeEventContext.title || 'USA Jamaat event',
     startDate,
     endDate,
-    startTime: '',
-    allDay: true,
+    startTime: source?.startTime || '',
+    allDay: source?.allDay ?? true,
     audience: source?.audience || 'All',
     location: source?.location || '',
     notes: source?.notes || 'Customized from the built-in USA Jamaat feed.',

@@ -665,10 +665,12 @@ def _visible_usa_jamaat_ics_occurrences(visible_start: date, visible_end: date) 
                     'date': current_day,
                     'summary': event['title'],
                     'title': event['title'],
-                    'start_time': None,
-                    'all_day': True,
+                    'start_time': time.fromisoformat(event['startTime']) if event.get('startTime') else None,
+                    'end_time': time.fromisoformat(event['endTime']) if event.get('endTime') else None,
+                    'start_utc': event.get('startUtc'),
+                    'all_day': event['allDay'],
                     'location': event.get('location') or None,
-                    'audience': 'All',
+                    'audience': event.get('audience') or 'All',
                     'notes': event.get('notes') or None,
                     'source_order': 1,
                 }
@@ -711,7 +713,9 @@ def _build_ics_calendar(rows: list[dict], calendar_name: str) -> str:
             lines.append(f"DTSTART;VALUE=DATE:{_format_ics_date(item['date'])}")
             lines.append(f"DTEND;VALUE=DATE:{_format_ics_date(item['date'] + timedelta(days=1))}")
         elif item['start_time'] is not None:
-            lines.append(f"DTSTART:{_format_ics_datetime(item['date'], item['start_time'])}")
+            lines.append(f"DTSTART:{item.get('start_utc') or _format_ics_datetime(item['date'], item['start_time'])}")
+            if item.get('end_time'):
+                lines.append(f"DTEND:{_format_ics_datetime(item['date'], item['end_time'])}")
         else:
             lines.append(f"DTSTART;VALUE=DATE:{_format_ics_date(item['date'])}")
             lines.append(f"DTEND;VALUE=DATE:{_format_ics_date(item['date'] + timedelta(days=1))}")

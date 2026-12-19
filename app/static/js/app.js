@@ -845,7 +845,7 @@ document.addEventListener('DOMContentLoaded', () => {
       title,
       start_date: scope === 'all' ? visibleStart : occurrenceDate,
       end_date: scope === 'all' ? visibleEnd : occurrenceDate,
-      start_time: '',
+      start_time: seriesItems[0]?.start_time || '',
       audience: seriesItems[0]?.audience || 'All',
       color: '#0f766e',
       location,

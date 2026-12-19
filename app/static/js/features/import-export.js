@@ -115,7 +115,7 @@ function buildVisibleOccurrenceRows(doc) {
   if (doc.settings?.showUsaJamaat !== false) {
     const hiddenKeys = new Set(doc.settings?.hiddenMeta?.usaJamaatOccurrences || []);
     const hiddenSeries = new Set(doc.settings?.hiddenMeta?.usaJamaatSeries || []);
-    const usaJamaatMap = visibleUsaJamaatEventMap(visibleStart, visibleEnd, hiddenKeys, hiddenSeries);
+    const usaJamaatMap = visibleUsaJamaatEventMap(visibleStart, visibleEnd, hiddenKeys, hiddenSeries, doc.events);
     Object.entries(usaJamaatMap).forEach(([date, items]) => {
       items.forEach((item) => {
         rows.push({
@@ -123,11 +123,13 @@ function buildVisibleOccurrenceRows(doc) {
           date,
           summary: item.title,
           title: item.title,
-          startTime: '',
-          allDay: true,
+          startTime: item.startTime,
+          endTime: item.endTime,
+          startUtc: item.startUtc,
+          allDay: item.allDay,
           location: item.location,
           notes: item.notes,
-          audience: 'All',
+          audience: item.audience || 'All',
           visibility: 'public',
         });
       });
@@ -169,7 +171,8 @@ function buildIcsText(doc) {
       lines.push(`DTSTART;VALUE=DATE:${icsDateValue(row.date)}`);
       lines.push(`DTEND;VALUE=DATE:${icsDateValue(nextIsoDate(row.date))}`);
     } else {
-      lines.push(`DTSTART:${icsDateTimeValue(row.date, row.startTime)}`);
+      lines.push(`DTSTART:${row.startUtc || icsDateTimeValue(row.date, row.startTime)}`);
+      if (row.endTime) lines.push(`DTEND:${icsDateTimeValue(row.date, row.endTime)}`);
     }
     if (row.location) lines.push(`LOCATION:${icsEscape(row.location)}`);
     if (row.audience) lines.push(`CATEGORIES:${icsEscape(row.audience)}`);
