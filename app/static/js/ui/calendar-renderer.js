@@ -4,6 +4,7 @@ import { decorate, paintBars, isBar } from './planner.js';
 import { today, islamicNote } from '../features/schedule.js';
 import { CELL_FONT_PRESET_OPTIONS, CELL_FONT_SIZE_OPTIONS, applyCellTextPresentation, getCellTextStyle } from '../features/cell-editor.js';
 import { previewText, escapeHtml } from '../utils/text.js';
+import { usaJamaatSeriesLookup } from '../features/usa-jamaat.js';
 import { contrastTextColor } from '../utils/colors.js';
 
 let weekdayBuilt = false;
@@ -116,8 +117,9 @@ function bindLongPress(target, onTrigger) {
 
   target.addEventListener('pointerdown', (event) => {
     if ((event.pointerType || 'mouse') === 'mouse' || event.button !== 0) return;
-    startX = event.pageX;
-    startY = event.pageY;
+    if(target.classList.contains('day-cell')&&event.target.closest('.event-chip,button,input,textarea'))return;
+    startX = event.clientX;
+    startY = event.clientY;
     pointerId = event.pointerId;
     timerId = window.setTimeout(() => {
       timerId = 0;
@@ -128,7 +130,7 @@ function bindLongPress(target, onTrigger) {
 
   target.addEventListener('pointermove', (event) => {
     if (pointerId == null || event.pointerId !== pointerId) return;
-    if (Math.abs(event.pageX - startX) > 10 || Math.abs(event.pageY - startY) > 10) cancel();
+    if (Math.abs(event.clientX - startX) > 10 || Math.abs(event.clientY - startY) > 10) cancel();
   });
 
   ['pointerup', 'pointercancel', 'pointerleave'].forEach((eventName) => {
@@ -142,7 +144,7 @@ function bindLongPress(target, onTrigger) {
     if (target.dataset.longPressHandled === 'true') {
       delete target.dataset.longPressHandled;
       event.preventDefault();
-      event.stopPropagation();
+      event.stopImmediatePropagation();
     }
   }, true);
 }
@@ -232,6 +234,12 @@ export function renderCalendar({
   const hiddenHolidayDates = new Set(state.doc.settings?.hiddenMeta?.holidays || []);
   const hiddenIslamicDates = new Set(state.doc.settings?.hiddenMeta?.islamic || []);
   const holidays = state.filter==='All' && state.doc.settings.showUSHolidays ? simpleUSHolidays(year, month) : new Map();
+  // A hidden or customized federal holiday should not reappear as a second calendar label.
+  if(state.doc.settings.showUsaJamaat!==false){
+    for(const e of usaJamaatSeriesLookup.values()){
+      if(e.federalHoliday&&e.startDate.startsWith(state.doc.month))holidays.delete(e.startDate);
+    }
+  }
 
   monthGrid.innerHTML = '';
   monthGrid.setAttribute('role', 'grid');
@@ -264,6 +272,7 @@ export function renderCalendar({
       if (inMonth) {
         const count=events[key]?.length || 0;
         const selected=state.activeDate===key;
+        if(cellData?.visibility==='private')cell.classList.add('private-note');
         if(key===current)cell.classList.add('current');
         cell.innerHTML = `
           <div class="calendar-cell-header">
@@ -282,16 +291,11 @@ export function renderCalendar({
         cell.addEventListener('dblclick', (event) => {
           const eventChip = event.target.closest('.event-chip');
           if (eventChip) return;
-          const firstEvent = (events[key] || []).find((item) => item.sourceEventId && !item.isHoliday);
-          if (firstEvent) {
-            onOpenEvent({ eventId: firstEvent.sourceEventId, occurrenceDate: firstEvent.occurrenceDate || key });
-            return;
-          }
           onOpenActions(key);
         });
         cell.addEventListener('contextmenu', (event) => {
           event.preventDefault();
-          onDateContext({ date: key, x: event.pageX, y: event.pageY });
+          onDateContext({ date: key, x: event.clientX, y: event.clientY });
         });
         bindLongPress(cell, ({ x, y }) => {
           onSelectDate({ date: key, inMonth: true });
@@ -352,7 +356,7 @@ export function renderCalendar({
         });
         cell.addEventListener('contextmenu', (event) => {
           event.preventDefault();
-          onDateContext({ date: key, x: event.pageX, y: event.pageY });
+          onDateContext({ date: key, x: event.clientX, y: event.clientY });
         });
         bindLongPress(cell, ({ x, y }) => {
           onSelectDate({ date: key, inMonth: false });
@@ -455,37 +459,9 @@ export function renderCalendar({
         chip.addEventListener('contextmenu', (event) => {
           event.preventDefault();
           event.stopPropagation();
-          if(item.event.league){onInspect(item);return}
-          if (item.isHoliday) return;
-          if (item.sourceType === 'user' && !item.sourceEventId) return;
-          onEventContext({
-            eventId: item.sourceEventId,
-            sourceType: item.sourceType || 'user',
-            occurrenceDate: item.occurrenceDate || key,
-            occurrenceKey: item.occurrenceKey || '',
-            seriesKey: item.seriesKey || '',
-            seriesSpanDays: item.seriesSpanDays || 1,
-            title: item.title || item.displayText,
-            x: event.pageX,
-            y: event.pageY,
-          });
+          onEventContext?.(item,event.clientX,event.clientY);
         });
-        bindLongPress(chip, ({ x, y }) => {
-          if(item.event.league){onInspect(item);return}
-          if (item.isHoliday) return;
-          if (item.sourceType === 'user' && !item.sourceEventId) return;
-          onEventContext({
-            eventId: item.sourceEventId,
-            sourceType: item.sourceType || 'user',
-            occurrenceDate: item.occurrenceDate || key,
-            occurrenceKey: item.occurrenceKey || '',
-            seriesKey: item.seriesKey || '',
-            seriesSpanDays: item.seriesSpanDays || 1,
-            title: item.title || item.displayText,
-            x,
-            y,
-          });
-        });
+        bindLongPress(chip,({x,y})=>onEventContext?.(item,x,y));
         chip.draggable = Boolean(!item.event.league && item.sourceType === 'user' && item.sourceEventId && !item.isHoliday);
         chip.addEventListener('dragstart', (event) => {
           if (item.sourceType !== 'user' || !item.sourceEventId || item.isHoliday) return;
@@ -550,5 +526,5 @@ export function renderCalendar({
       monthGrid.appendChild(cell);
     });
   });
-  paintBars(grid,events,onInspect);
+  paintBars(grid,events,onInspect,onEventContext);
 }

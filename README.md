@@ -2,7 +2,11 @@
 
 ## Publishing the static planner
 
-Deploy `index.html`, `AMC_logo.png`, `calendar.ics` and `app/static/` together inside the site's `myCal/` directory over HTTPS. Asset and subscription links are relative. Only the static app has the mobile agenda, recovery, sharing and sports controls. The Flask app is a separate legacy entry point.
+GitHub Pages serves the repository's static planner. The Flask app is a separate legacy entry point.
+
+For **Bluehost**, run `npm ci`, `npm test`, `npm run build` and `python scripts/package_host.py`. Extract `dist/myCal-Bluehost.zip` in the domain's document root. The ZIP contains the public `myCal/` folder only. The build keeps a small stable entry page and loads the latest interface, CSS and schedules in one bundle. PDF and image libraries load on demand. The service worker covers calendar page navigations under `/myCal/` only. It uses the network without saving calendar data or caching responses. The directory's Apache file requests no caching for the entry point, worker, bundle and subscription. The browser address stays the same between releases.
+
+**Monthly workflow** — Choose Plan next month or Review events. Edit a row, duplicate a date or hide several selections together. Right-click on a day to add events, paste or annotate it. The Community copy preview downloads a US Letter PDF or a PNG from the same image. It excludes private events and private notes. Public images require opt-in. Use Print options for selectable text or large-print details. Edits stay in this browser. Only a deliberate update of the published source changes the shared subscription.
 
 Use **Export → Back up all months** in the original browser, then **Settings → Import backup** at the new address. Review the months before restoring. The JSON contains private data. Keep it off the public server. It includes the latest version of each month. Older recovery versions and device preferences stay in the original browser.
 

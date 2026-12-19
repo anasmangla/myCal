@@ -1,3 +1,4 @@
+import { bindEditing } from '../ui/editing.js';
 import { appState as state } from './state.js';
 import { currentMonths } from '../storage/indexeddb.js';
 import { flushed } from '../storage/persistence.js';
@@ -7,15 +8,33 @@ import { bindPublication } from '../ui/publication.js';
 import { makeSchedule, today, endOfMonth, shortDate } from '../features/schedule.js';
 import { flash } from '../ui/toasts.js';
 
-let baseline, undo;
+let baseline;
+const past = [],
+  future = [];
+function syncHistory() {
+  el('stepBack').disabled = !past.length;
+  el('stepForward').disabled = !future.length;
+}
 export function remember() {
   baseline = structuredClone(state.doc);
+  past.length = 0;
+  future.length = 0;
+  syncHistory();
+}
+function notify(message) {
+  el('undoBanner').querySelector('span').textContent = message;
+  el('undoBanner').hidden = false;
+  el('undoBtn').disabled = !past.length;
 }
 export function checkpoint(doc, reason) {
   if (!baseline || baseline.docId !== doc.docId) return;
   const old = baseline;
-  remember();
-  undo = null;
+  baseline = structuredClone(doc);
+  if (reason === 'undo' || reason === 'redo') return;
+  past.push(old);
+  if (past.length > 25) past.shift();
+  future.length = 0;
+  syncHistory();
   el('undoBanner').hidden = true;
   const meta = doc.settings.hiddenMeta || {},
     previous = old.settings.hiddenMeta || {};
@@ -43,17 +62,17 @@ export function checkpoint(doc, reason) {
         : before?.endDate > before?.startDate
           ? 'date range'
           : 'one item';
-  const action = reason.includes('move')
-    ? 'Moved'
-    : reason.includes('delete') || reason.includes('remove')
-      ? 'Removed'
-      : dateHidden
-        ? 'Hidden'
-        : 'Updated';
-  el('undoBanner').querySelector('span').textContent =
-    `${action} · ${day} · ${scope}${before ? ' · ' + before.title : ''}`;
-  el('undoBanner').hidden = false;
-  undo = old;
+  const action =
+    reason === 'event-builtin-override'
+      ? 'Edited'
+      : reason.includes('move')
+        ? 'Moved'
+        : reason.includes('delete') || reason.includes('remove')
+          ? 'Removed'
+          : dateHidden
+            ? 'Hidden'
+            : 'Updated';
+  notify(`${action} · ${day} · ${scope}${before ? ' · ' + before.title : ''}`);
 }
 
 export function setup(api) {
@@ -65,22 +84,46 @@ export function setup(api) {
   state.filter = filter.value || 'All';
   api.inspect = (it) => inspector(it, api, state);
   api.day = (date) => dayInfo(state, date, api);
-  api.refresh = () => refreshViews(state, api);
+  api.refresh = () => {
+    refreshViews(state, api);
+    api.syncEditButtons();
+  };
+  api.notice = notify;
+  bindEditing(state, api);
   bindRecovery(state, api);
   bindPublication(state, api);
   el('closeSide').onclick = () => el('sidePanel').classList.add('d-none');
-  el('dismissUndo').onclick = () => {
+  el('dismissUndo').onclick = () => (el('undoBanner').hidden = true);
+  const step = (redo) => {
+    const from = redo ? future : past,
+      to = redo ? past : future;
+    if (!from.length) return;
+    to.push(structuredClone(state.doc));
+    state.doc = from.pop();
+    state.editingCell = null;
+    el('sidePanel').classList.add('d-none');
+    api.applyAppearance();
+    api.save(redo ? 'redo' : 'undo');
+    syncHistory();
     el('undoBanner').hidden = true;
-    undo = null;
+    flash(redo ? 'Change reapplied' : 'Change undone');
   };
-  el('undoBtn').onclick = async () => {
-    if (undo && undo.docId === state.doc.docId) {
-      state.doc = undo;
-      undo = null;
-      el('undoBanner').hidden = true;
-      api.save('undo');
+  el('stepBack').onclick = el('undoBtn').onclick = () => step(false);
+  el('stepForward').onclick = () => step(true);
+  document.addEventListener('keydown', (ev) => {
+    if (
+      !(ev.ctrlKey || ev.metaKey) ||
+      ev.target.closest('input,textarea,select,[contenteditable]') ||
+      el('plannerDialog').open ||
+      document.querySelector('.modal.show')
+    )
+      return;
+    const key = ev.key.toLowerCase();
+    if (key === 'z' || key === 'y') {
+      ev.preventDefault();
+      step(key === 'y' || ev.shiftKey);
     }
-  };
+  });
   filter.onchange = () => {
     state.filter = filter.value;
     el('saveFilter').textContent = 'Save view';
@@ -188,6 +231,8 @@ export function setup(api) {
     if (!e.target.closest('.query')) stop();
   });
   el('startDate').onchange = () => {
+    if (el('startDate').dataset.previous === el('endDate').value) el('endDate').value = el('startDate').value;
+    el('startDate').dataset.previous = el('startDate').value;
     if (el('endDate').value < el('startDate').value) el('endDate').value = el('startDate').value;
   };
   el('eventForm').addEventListener('input', () => el('eventValidation').classList.add('d-none'));

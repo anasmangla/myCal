@@ -1,4 +1,5 @@
 import { el, esc, panel } from './planner.js';
+import { communityPreview, captureSheet, downloadBlob } from './community.js';
 import { calendarText, rangeEvents } from '../features/calendar-file.js';
 import { downloadText } from '../utils/dom.js';
 import { revision, clock, longDate, shortDate, makeSchedule, tentative } from '../features/schedule.js';
@@ -50,6 +51,7 @@ function paperCopy(root) {
   paper.replaceChildren(...Array.from(root.children, (n) => n.cloneNode(true)));
 }
 export function bindPublication(state, api) {
+  el('communityBtn').onclick = el('exportPDFBtn').onclick = () => communityPreview(state, api, publicCopy);
   // Calendar clients cannot complete the browser challenge on the Anasonix domain.
   const subscription = /^(www\.)?anasonix\.com$/i.test(location.hostname)
     ? 'https://anasmangla.github.io/myCal/calendar.ics'
@@ -178,17 +180,8 @@ export function bindPublication(state, api) {
       button.disabled = true;
       const node = el('proof').firstElementChild;
       try {
-        const { default: html2canvas } = await import('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/+esm');
-        const canvas = await html2canvas(node, {
-          backgroundColor: '#ffffff',
-          scale: 2,
-          useCORS: true,
-          logging: false,
-        });
-        const a = document.createElement('a');
-        a.download = 'mycal-' + state.doc.month + '.png';
-        a.href = canvas.toDataURL('image/png');
-        a.click();
+        const { blob } = await captureSheet(node);
+        downloadBlob(blob, 'mycal-' + state.doc.month + '.png');
       } catch (err) {
         el('privacy').textContent = 'Image could not be created. Try Print / Save PDF.';
       } finally {

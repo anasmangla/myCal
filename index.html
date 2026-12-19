@@ -7,21 +7,23 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
     <link rel="stylesheet" href="app/static/css/styles.css">
-  <link rel="stylesheet" href="app/static/css/planner.css">
+  <link rel="stylesheet" href="app/static/css/planner.css?edition=5">
   </head>
   <body>
     <main class="app-shell container-fluid">
   <header class="mast no-print">
     <div class="identity"><img src="AMC_logo.png" alt=""><div><h1>myCal</h1><button id="lastSavedText" role="status" aria-live="polite" disabled>Opening calendar…</button></div></div>
     <nav class="actions" aria-label="Calendar tools">
-      <button class="primary" id="addBtn"><i class="bi bi-plus-lg"></i> Add event</button>
-      <button id="printBtn"><i class="bi bi-printer"></i> Print</button>
-      <button id="shareBtn"><i class="bi bi-share"></i> Share</button>
+      <button id="addBtn" title="New event (N)"><i class="bi bi-plus-lg"></i> Add event</button>
+      <button id="printBtn" title="Print or large print"><i class="bi bi-printer"></i> Print</button>
+      <button id="communityBtn" class="primary"><i class="bi bi-file-earmark-richtext"></i> Community copy</button>
       <div class="dropdown">
         <button data-bs-toggle="dropdown" aria-expanded="false" class="dropdown-toggle"><i class="bi bi-download"></i> Export</button>
         <div class="dropdown-menu dropdown-menu-end export-menu">
+          <button class="dropdown-item" id="exportPDFBtn"><i class="bi bi-file-earmark-pdf"></i> Community PDF<small>Download a print-ready page</small></button>
+          <button class="dropdown-item" id="shareBtn"><i class="bi bi-chat-left-text"></i> Message<small>Preview or copy event text</small></button>
           <button class="dropdown-item" id="exportIcsBtn">Calendar file<small>One event per range or day · ICS</small></button>
-          <button class="dropdown-item" id="exportImageBtn">Image<small>Share a picture of the month · PNG</small></button>
+          <button class="dropdown-item" id="exportImageBtn"><i class="bi bi-image"></i> Image<small>Share a picture of the month · PNG</small></button>
           <button class="dropdown-item" id="exportJsonBtn">Back up this month<small>Includes private data · JSON</small></button>
           <button class="dropdown-item" id="exportAllBtn">Back up all months<small>For a new device or website · Includes private data</small></button>
           <button class="dropdown-item" id="subscribeBtn">Subscribe<small>Follow updates to the public schedule</small></button>
@@ -134,12 +136,12 @@
     </nav>
   </header>
   <form id="calendarControls" class="no-print">
-    <div class="navigate"><button type="button" id="prevMonth" aria-label="Previous month"><i class="bi bi-chevron-left"></i></button>
+    <div class="navigate"><button type="button" id="prevMonth" title="Previous month" aria-label="Previous month"><i class="bi bi-chevron-left"></i></button>
     <select id="monthYearSelect" aria-label="Month and year"></select>
-    <button type="button" id="nextMonth" aria-label="Next month"><i class="bi bi-chevron-right"></i></button>
-    <button type="button" id="todayBtn">Today</button></div>
+    <button type="button" id="nextMonth" title="Next month" aria-label="Next month"><i class="bi bi-chevron-right"></i></button>
+    <button type="button" id="todayBtn">Today</button><button type="button" id="planNext"><i class="bi bi-calendar2-week"></i> Plan next month</button></div>
     <div class="query"><i class="bi bi-search"></i><input id="searchInput" type="search" autocomplete="off" aria-label="Search this year" placeholder="Search this year"><div hidden id="searchResults"></div></div>
-    <div class="mode"><button type="button" id="gridBtn">Month</button><button type="button" id="agendaBtn">Agenda</button></div>
+    <div class="mode"><button type="button" id="gridBtn"><i class="bi bi-calendar3"></i> Month</button><button type="button" id="agendaBtn"><i class="bi bi-list-ul"></i> Agenda</button></div>
   </form>
   <div class="filters no-print">
     <label><input type="checkbox" id="usaJamaatToggle"> USA Jamaat</label>
@@ -150,7 +152,14 @@
     <div class="scope"><select id="audienceFilter" aria-label="Filter by audience"><option value="All">All audiences</option></select>
     <button id="saveFilter">Save view</button></div>
   </div>
-  <aside id="undoBanner" hidden class="no-print"><span></span> <button id="undoBtn">Undo</button> <button id="dismissUndo" aria-label="Close">×</button></aside>
+  <section class="editStrip no-print" aria-label="Monthly editing tools">
+    <button id="reviewBtn"><i class="bi bi-list-check"></i> Review events <span id="reviewCount"></span></button>
+    <button id="hiddenBtn" hidden></button>
+    <span class="mouseHint"><i class="bi bi-mouse"></i> Right-click a date or event for more options</span>
+    <div class="editHistory"><button id="stepBack" title="Undo (Ctrl+Z)" disabled><i class="bi bi-arrow-counterclockwise"></i> Undo</button>
+    <button id="stepForward" title="Redo (Ctrl+Y)" disabled><i class="bi bi-arrow-clockwise"></i> Redo</button></div>
+  </section>
+  <aside id="undoBanner" role="status" hidden class="no-print"><span></span> <button id="undoBtn">Undo</button> <button id="dismissUndo" aria-label="Close">×</button></aside>
   <div class="no-print" id="sportsStatus"></div><div id="alerts" class="no-print"></div>
   <section id="agenda" hidden aria-label="Agenda" class="no-print"></section>
   <div class="mb-3 no-print d-none" id="flashMessage"></div>
@@ -213,11 +222,11 @@
     <div class="modal fade" id="eventModal" tabindex="-1" aria-hidden="true">
       <div class="modal-dialog modal-lg modal-dialog-scrollable">
         <div class="modal-content">
-          <form id="eventForm" novalidate>
+          <form id="eventForm" novalidate aria-labelledby="editorTitle">
             <div class="modal-header">
               <div>
-                <h5 class="modal-title">Event</h5>
-                <p class="text-muted small mb-0">All times are Eastern local time. Daylight saving applies automatically.</p>
+                <h5 class="modal-title" id="editorTitle">Event</h5>
+                <p class="text-muted small mb-0">Buffalo time · Daylight saving adjusts automatically.</p>
               </div>
               <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
@@ -236,15 +245,15 @@
                 <div class="col-12 d-none" id="eventScopeBanner">
                   <div class="alert alert-info small mb-0" id="eventScopeBannerText"></div>
                 </div>
-                <div class="col-md-6"><label class="form-label">Title</label><input class="form-control" id="title" maxlength="200" required></div>
-                <div class="col-md-3"><label class="form-label">Start date</label><input type="date" class="form-control" id="startDate" required></div>
-                <div class="col-md-3"><label class="form-label">End date</label><input type="date" class="form-control" id="endDate" required></div>
-                <div class="col-md-3"><label class="form-label">Start time</label><input type="time" class="form-control" id="startTime"><div class="form-text">Eastern · EST or EDT</div></div>
-                <div class="col-md-3"><label class="form-label">Audience</label><select class="form-select" id="audience"></select></div>
-                <div class="col-md-6"><label class="form-label">Location</label><input class="form-control" id="location" maxlength="200"></div>
+                <div class="col-md-6"><label class="form-label" for="title">Title</label><input class="form-control" id="title" maxlength="200" required></div>
+                <div class="col-md-3"><label class="form-label" for="startDate">Start date</label><input type="date" class="form-control" id="startDate" required></div>
+                <div class="col-md-3"><label class="form-label" for="endDate">End date</label><input type="date" class="form-control" id="endDate" required></div>
+                <div class="col-md-3"><label class="form-label" for="startTime">Start time</label><input type="time" class="form-control" id="startTime"></div>
                 <div class="col-md-3"><label class="form-label" for="endTime">End time</label><input type="time" id="endTime" class="form-control"></div>
-                <div class="col-md-5"><label class="form-label" for="timing">Without a start time</label><select class="form-select" id="timing"><option value="pending">Time to be announced</option><option value="day">All day</option></select></div>
-                <div class="col-md-4"><label class="form-label" for="eventVisibility">Visibility</label><select id="eventVisibility" class="form-select"><option value="public">Public</option><option value="private">Private</option></select></div>
+                <div class="col-md-6"><label class="form-label" for="timing">Without a start time</label><select class="form-select" id="timing"><option value="pending">Time to be announced</option><option value="day">All day</option></select></div>
+                <div class="col-md-5"><label class="form-label" for="location">Location</label><input class="form-control" id="location" maxlength="200"></div>
+                <div class="col-md-3"><label class="form-label" for="audience">Audience</label><select class="form-select" id="audience"></select></div>
+                <div class="col-md-4"><label class="form-label" for="eventVisibility">Visibility</label><select id="eventVisibility" class="form-select"><option value="public">Community copy</option><option value="private">Private · only me</option></select></div>
                 <input type="hidden" id="recurrenceType" value="none">
                 <details class="col-md-12" id="weeklyOptions"><summary>Repeat weekly</summary>
                   <div class="d-flex justify-content-between align-items-center">
@@ -254,16 +263,16 @@
                   <div class="d-flex flex-wrap gap-3" id="weekdayCheckboxes"></div>
                   <div class="form-text">Leave all unchecked for non-recurring events.</div>
                 </details>
-                <div class="col-md-12"><label class="form-label">Notes</label><textarea class="form-control" rows="3" id="notes" maxlength="5000"></textarea></div>
+                <div class="col-md-12"><label class="form-label" for="notes">Notes</label><textarea class="form-control" rows="3" id="notes" maxlength="5000"></textarea></div>
                 </div>
             </div>
             <div class="modal-footer flex-column align-items-stretch gap-2">
               <div class="alert alert-danger small d-none mb-0" id="eventValidation" role="alert"></div>
               <div class="d-flex justify-content-between gap-2">
-                <button type="button" class="btn btn-outline-danger d-none" id="deleteEventBtn">Delete event</button>
+                <button type="button" class="btn btn-outline-danger d-none" id="deleteEventBtn"><i class="bi bi-trash3"></i> Delete event</button>
                 <div class="ms-auto d-flex gap-2">
                   <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-                  <button type="submit" class="btn btn-primary">Save event</button>
+                  <button type="submit" class="btn btn-primary"><i class="bi bi-check2"></i> Save event</button>
                 </div>
               </div>
             </div>
@@ -277,8 +286,10 @@
       <div class="modal-body">
       <h3 class="h6">Find a date</h3><p>Search the selected year by event, organizer or venue. Choose an audience and save that view to reuse it. Switch to Agenda for a day-by-day list.</p>
       <h3 class="h6">Plan a month</h3><p>Tap a day number for the complete list, or an event to see its details. Long bars continue across weeks. The arrow points toward the rest of the event. Edit a national entry as a personal copy. Right-click or hold a date for color and label options.</p>
+      <h3 class="h6">Prepare a community calendar</h3><p>Plan next month opens the next calendar month in Buffalo time. Review events to find missing times and hide several items at once. Right-click a date to add notes or paste a copied event. Right-click an event to edit, move, duplicate or remove it. Click or tap for the same actions in details.</p>
+      <p>Community copy previews the selected month and audience. Download a PDF or PNG and send that file. Private entries stay out. Use N to add, / to search, Ctrl+Enter to save, Ctrl+Z to undo and Ctrl+Y to redo.</p>
       <h3 class="h6">Keep your work</h3><p>Changes stay in this browser. Settings includes recovery, backup import and reset. Export a backup before changing devices. Personal edits never enter the public subscription.</p>
-      <h3 class="h6">Share a copy</h3><p>Print, Share and Export use the current audience. Private entries start hidden. Choose large print for a numbered calendar and full details. Subscribe under Export for national events, 2026 Buffalo classes and break notices.</p>
+      <h3 class="h6">Share a copy</h3><p>Print, Community copy and Export use the current audience. Private entries start hidden. Choose large print for a numbered calendar and full details. Subscribe under Export for national events, 2026 Buffalo classes and break notices.</p>
       <p>Optional Buffalo games refresh from ESPN. Tap a game to check the team site. Games appear in the all-audiences view and its exports. The public subscription excludes sports.</p><h3 class="h6">Schedule notes</h3><p>All times follow Eastern daylight saving rules. Islamic dates marked “est.” are calculated estimates. Use the published Jama’at dates for events.</p>
       <div id="revisions"></div></div></div></div></div>
     <div class="modal fade" id="hiddenItemsModal" tabindex="-1" aria-hidden="true" aria-labelledby="hiddenItemsModalTitle">
@@ -305,22 +316,22 @@
 
     <dialog id="plannerDialog" aria-labelledby="panelTitle"></dialog>
     <div id="paper"></div>
-    <div class="position-fixed context-menu card shadow-sm d-none no-print" id="dateContextMenu">
+    <div class="position-fixed context-menu card shadow-sm d-none no-print" id="dateContextMenu" aria-label="Date actions">
+      <div class="menuTitle" id="dateActionsTitle"></div>
+      <button class="dropdown-item" id="contextShowDay">Day details</button>
+      <button class="dropdown-item" id="contextPaste">Paste event</button>
+      <button class="dropdown-item" id="contextNote">Day notes &amp; images</button>
       <button class="dropdown-item" id="contextAddEvent">Add event</button>
-      <button class="dropdown-item" id="contextChangeColor">Change date background color</button>
-      <button class="dropdown-item" id="contextClearColor">Clear custom date background color</button>
-      <button class="dropdown-item d-none" id="contextAddCellImage">Add image to box</button>
+      <button class="dropdown-item" id="contextChangeColor">Change date color</button>
+      <button class="dropdown-item" id="contextClearColor">Reset date color</button>
+      <button class="dropdown-item d-none" id="contextAddCellImage">Add image</button>
       <button class="dropdown-item d-none" id="contextRemoveCellImages">Remove box images</button>
-      <button class="dropdown-item" id="contextModifyHoliday">Modify U.S. holiday as custom event</button>
-      <button class="dropdown-item" id="contextModifyIslamic">Modify Islamic date as custom event</button>
+      <button class="dropdown-item" id="contextModifyHoliday">Edit U.S. holiday</button>
+      <button class="dropdown-item" id="contextModifyIslamic">Edit Islamic date</button>
       <button class="dropdown-item" id="contextToggleHoliday">Hide U.S. holiday on this day</button>
       <button class="dropdown-item" id="contextToggleIslamic">Hide Islamic date on this day</button>
     </div>
-    <div class="position-fixed context-menu card shadow-sm d-none no-print" id="eventContextMenu">
-      <button class="dropdown-item" id="contextModifyEvent">Modify event</button>
-      <button class="dropdown-item" id="contextMoveEvent">Move event</button>
-      <button class="dropdown-item text-danger" id="contextDeleteEvent">Remove event</button>
-    </div>
+    <div class="position-fixed context-menu card shadow-sm d-none no-print" id="eventContextMenu" aria-label="Event actions"></div>
     <input type="color" id="dateColorPicker" class="visually-hidden" value="#fef3c7">
     <input type="file" id="contextCellImageInput" accept="image/*" class="d-none">
     <div class="image-trash-dropzone d-none no-print" id="imageTrashDropzone" aria-hidden="true">
@@ -331,12 +342,12 @@
     <script type="importmap">
       {
         "imports": {
-          "./app/static/js/data/usa-jamaat-calendar-2027.js": "./app/static/js/data/usa-jamaat-calendar-2027.js?v=20261218-4",
-          "./app/static/js/features/schedule.js": "./app/static/js/features/schedule.js?v=20261218-4",
-          "./app/static/js/ui/publication.js": "./app/static/js/ui/publication.js?v=20261218-4"
+          "./app/static/js/data/usa-jamaat-calendar-2027.js": "./app/static/js/data/usa-jamaat-calendar-2027.js?v=20261218-5",
+          "./app/static/js/features/schedule.js": "./app/static/js/features/schedule.js?v=20261218-5",
+          "./app/static/js/ui/publication.js": "./app/static/js/ui/publication.js?v=20261218-5"
         }
       }
     </script>
-    <script type="module" src="app/static/js/static-app.js?v=20261218-4"></script>
+    <script type="module" src="app/static/js/static-app.js?v=20261218-5"></script>
   </body>
 </html>

@@ -1,0 +1,441 @@
+import { el, esc, panel, close } from './planner.js';
+import { endOfMonth, shortDate, longDate, shift, today, clock } from '../features/schedule.js';
+import { flash } from './toasts.js';
+
+export const glyph = (name) => `<i aria-hidden="true" class="bi bi-${name}"></i>`;
+const fmtMonth = (key) =>
+  new Date(key + '-01T12:00Z').toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+const builtin = (it) => it.isUsaJamaat || it.event.league;
+const moreThanOne = (it) => it.seriesSpanDays > 1 || it.event.recurrenceType === 'weekly';
+const displayed = (state) =>
+  Object.keys(state.rows)
+    .sort()
+    .flatMap((date) => state.rows[date]);
+const unique = (state) =>
+  [
+    ...new Map(
+      displayed(state)
+        .reverse()
+        .map((it) => [it.seriesKey, it]),
+    ).values(),
+  ].sort((a, b) => a.occurrenceDate.localeCompare(b.occurrenceDate));
+const hideKey = (it, all) => [
+  it.isUsaJamaat ? (all ? 'usaJamaatSeries' : 'usaJamaatOccurrences') : 'personal',
+  all ? it.seriesKey : it.occurrenceKey,
+];
+
+function chooseScope(it, verb, run) {
+  if (!moreThanOne(it)) return run('single');
+  const monthOnly = builtin(it) || verb === 'Hide';
+  panel(
+    verb + ' which dates?',
+    `<p><b>${esc(it.event.title)}</b></p><div class="choiceList">
+  <button id="justOne">${glyph('calendar-event')} Only ${longDate(it.occurrenceDate)}</button>
+  <button id="wholeSeries">${glyph('calendar-range')} ${monthOnly ? 'All dates this month' : 'Entire series'}<small>${shortDate(it.event.startDate)} – ${shortDate(it.event.endDate)}</small></button>
+  <button id="noAction">Cancel</button></div>`,
+  );
+  el('justOne').onclick = () => {
+    close();
+    run('single');
+  };
+  el('wholeSeries').onclick = () => {
+    close();
+    run('all');
+  };
+  el('noAction').onclick = close;
+}
+
+function datePicker(state, api, it, scope, duplicate) {
+  const day = it.occurrenceDate;
+  const minDay = state.doc.month + '-01',
+    maxDay = endOfMonth(state.doc.month);
+  const verb = duplicate ? 'Duplicate' : 'Move';
+  const option = (delta) => {
+    const candidate = shift(day, delta);
+    if (!duplicate && (candidate < minDay || candidate > maxDay)) return '';
+    return `<button data-when="${candidate}">${delta === 1 ? 'Tomorrow' : delta === 7 ? 'Next week' : 'Previous week'} · ${shortDate(candidate)}</button>`;
+  };
+  panel(
+    verb + ' event',
+    `<p class="eyebrow">${esc(it.event.title)}</p>
+    <p>${longDate(day)} · ${esc(it.when)}</p>
+    <label class="pickDate">${duplicate ? 'Date for the new copy' : 'Move this date to'}
+    <input type="date" id="pickDay" ${duplicate ? '' : `min="${minDay}" max="${maxDay}"`} value="${day}" required></label>
+    <div class="panelActions pickShortcuts">${option(1)}${option(7)}${option(-7)}</div>
+    <p id="targetSummary"></p>
+    <div class="panelActions"><button id="commitDate" class="primary">${glyph(duplicate ? 'copy' : 'calendar2-check')} ${duplicate ? 'Edit copy' : 'Move event'}</button><button id="noAction">Cancel</button></div>`,
+  );
+  const input = el('pickDay');
+  const show = () => {
+    const date = input.value;
+    el('commitDate').disabled = !input.checkValidity() || (!duplicate && date === day);
+    if (!input.checkValidity()) {
+      el('targetSummary').textContent = duplicate ? 'Pick a destination date.' : 'Choose a date in this month.';
+      return;
+    }
+    const matches = (state.rows[date] || []).filter((x) => x.seriesKey !== it.seriesKey);
+    el('targetSummary').textContent =
+      (duplicate
+        ? 'The original stays in place. '
+        : scope === 'all'
+          ? 'All selected dates shift together. '
+          : '') +
+      (date.startsWith(state.doc.month)
+        ? matches.length
+          ? matches.length + ' other events on ' + shortDate(date) + '.'
+          : 'No other visible events that day.'
+        : 'You’ll open ' + fmtMonth(date.slice(0, 7)) + ' to edit the copy.');
+  };
+  input.oninput = show;
+  show();
+  for (const b of document.querySelectorAll('[data-when]'))
+    b.onclick = () => {
+      input.value = b.dataset.when;
+      show();
+    };
+  el('noAction').onclick = close;
+  el('commitDate').onclick = () => {
+    const date = input.value;
+    close();
+    if (duplicate) api.duplicate(it, date);
+    else api.reschedule(it, date, scope);
+  };
+}
+
+// Every menu works with the same occurrence used to render the grid and agenda.
+export function bindEditing(state, api) {
+  const dateMenu = el('dateContextMenu'),
+    menu = el('eventContextMenu');
+  let copied, returnTo;
+  const dismiss = () => [dateMenu, menu].forEach((m) => m.classList.add('d-none'));
+  const place = (m, x, y) => {
+    dismiss();
+    returnTo = document.activeElement;
+    m.classList.remove('d-none');
+    m.style.left = Math.max(6, Math.min(x, innerWidth - m.offsetWidth - 9)) + 'px';
+    m.style.top = Math.max(6, Math.min(y, innerHeight - m.offsetHeight - 9)) + 'px';
+    m.scrollTop = 0;
+    m.querySelector('button:not(.d-none):not(:disabled)')?.focus({ preventScroll: true });
+  };
+  for (const m of [menu, dateMenu]) {
+    m.onkeydown = (ev) => {
+      const opts = [...m.querySelectorAll('button')].filter((b) => !b.disabled && b.offsetHeight);
+      if (ev.key === 'Escape') {
+        ev.preventDefault();
+        dismiss();
+        returnTo?.focus({ preventScroll: true });
+      }
+      if (ev.key === 'Tab') dismiss();
+      if (['ArrowDown', 'ArrowUp'].includes(ev.key)) {
+        ev.preventDefault();
+        opts[
+          (opts.indexOf(ev.target) + (ev.key === 'ArrowDown' ? 1 : -1) + opts.length) % opts.length
+        ]?.focus();
+      }
+    };
+  }
+  window.addEventListener(
+    'wheel',
+    (e) => {
+      if (!e.target.closest('.context-menu')) dismiss();
+    },
+    { passive: true },
+  );
+  document.addEventListener('pointerdown', (e) => {
+    if (!e.target.closest('.context-menu')) dismiss();
+  });
+  api.run = (action, it, dropDate) => {
+    dismiss();
+    close();
+    if (action === 'details') return api.inspect(it);
+    if (action === 'note') return api.note(it.occurrenceDate);
+    if (action === 'add') return api.add(it.occurrenceDate);
+    if (action === 'copy') {
+      copied = structuredClone(it);
+      flash('Copied ' + it.event.title + '. Right-click a date and choose Paste event.');
+      return;
+    }
+    if (action === 'duplicate') return datePicker(state, api, it, 'single', true);
+    if (action === 'private') {
+      if (builtin(it)) return api.edit(it, 'single', true);
+      it.event.visibility = it.event.visibility === 'private' ? 'public' : 'private';
+      return api.save('event-visibility');
+    }
+    chooseScope(
+      it,
+      { edit: 'Edit', remove: builtin(it) ? 'Hide' : 'Remove', hide: 'Hide', move: 'Move' }[action],
+      (scope) => {
+        if (action === 'edit') return api.edit(it, scope);
+        if (action === 'hide' || (action === 'remove' && builtin(it))) return api.hide(it, scope === 'all');
+        if (action === 'remove') return api.remove(it, scope);
+        if (action === 'move') {
+          if (dropDate) return api.reschedule(it, dropDate, scope);
+          datePicker(state, api, it, scope, false);
+        }
+      },
+    );
+  };
+  api.eventMenu = (it, x, y) => {
+    const item = (action, icon, label) =>
+      `<button class="dropdown-item${action === 'remove' ? ' removeAction' : ''}" data-act="${action}">${glyph(icon)} ${label}</button>`;
+    menu.innerHTML = `<div class="menuTitle"><strong>${esc(it.event.title)}</strong><small>${shortDate(it.occurrenceDate)} · ${esc(it.when)}</small></div>
+      ${item('edit', 'pencil-square', 'Edit event')}
+      ${item('move', 'calendar-event', 'Move to another date')}
+      ${item('duplicate', 'copy', 'Duplicate on a date')}
+      ${item('copy', 'clipboard', 'Copy for pasting')}
+      ${item('details', 'info-circle', 'View details')}
+      <hr>${item('add', 'plus-circle', 'Add another event')}
+      ${item('note', 'journal-text', 'Day notes & images')}
+      ${!builtin(it) ? item('private', it.event.visibility === 'private' ? 'unlock' : 'lock', it.event.visibility === 'private' ? 'Include in community copy' : 'Make private' + (moreThanOne(it) ? ' · series' : '')) : ''}
+      <hr>${!builtin(it) ? item('hide', 'eye-slash', 'Hide from this month') : ''}
+      ${item('remove', builtin(it) ? 'eye-slash' : 'trash3', builtin(it) ? 'Remove from my calendar' : 'Delete event')}`;
+    menu.querySelectorAll('[data-act]').forEach((b) => (b.onclick = () => api.run(b.dataset.act, it)));
+    place(menu, x, y);
+  };
+  api.dateMenu = (date, x, y) => {
+    const inside = date.startsWith(state.doc.month);
+    el('dateActionsTitle').textContent = longDate(date);
+    for (const [id, icon, action, condition] of [
+      ['contextShowDay', 'calendar-day', () => api.day(date), inside],
+      ['contextNote', 'journal-text', () => api.note(date), inside],
+      ['contextPaste', 'clipboard-plus', () => api.duplicate(copied, date), inside && copied],
+      ['contextAddEvent', 'plus-circle'],
+      ['contextChangeColor', 'palette'],
+      ['contextClearColor', 'eraser'],
+      ['contextAddCellImage', 'image'],
+      ['contextRemoveCellImages', 'trash3'],
+      ['contextModifyHoliday', 'pencil'],
+      ['contextModifyIslamic', 'pencil'],
+      ['contextToggleHoliday', 'calendar-minus'],
+      ['contextToggleIslamic', 'moon-stars'],
+    ]) {
+      const b = el(id);
+      if (action) {
+        b.classList.toggle('d-none', !condition);
+        b.onclick = () => {
+          dismiss();
+          action();
+        };
+      }
+      const count = state.rows[date]?.length || 0;
+      const name =
+        id === 'contextShowDay'
+          ? 'Day details · ' + count + (count === 1 ? ' event' : ' events')
+          : b.textContent.trim();
+      b.innerHTML = glyph(icon) + ' ' + esc(name);
+    }
+    el('contextClearColor').classList.toggle('d-none', !state.doc.cells[date]?.backgroundColor);
+    for (const id of [
+      'contextModifyHoliday',
+      'contextModifyIslamic',
+      'contextToggleHoliday',
+      'contextToggleIslamic',
+      'contextRemoveCellImages',
+    ]) {
+      const b = el(id);
+      if (b.disabled) b.classList.add('d-none');
+    }
+    place(dateMenu, x, y);
+  };
+  api.duplicate = async (it, date) => {
+    if (!it) return;
+    const key = date.slice(0, 7);
+    if (key !== state.doc.month) await api.go(key);
+    if (key !== state.doc.month) return;
+    api.draft({
+      ...it.event,
+      title: it.event.title,
+      id: '',
+      startDate: date,
+      endDate: date,
+      recurrenceType: 'none',
+      recurrenceWeekdays: [],
+      labels: {},
+      copy: true,
+      timePending: it.when === 'Time to be announced',
+      notes: api.editNotes(it.event),
+    });
+  };
+  const target = shift(endOfMonth(today().slice(0, 7)), 1).slice(0, 7);
+  el('planNext').onclick = async () => {
+    if (state.doc.month !== target) await api.go(target);
+    if (state.doc.month === target) reviewMonth(state, api);
+  };
+  el('reviewBtn').onclick = () => reviewMonth(state, api);
+  el('hiddenBtn').onclick = () => el('openHiddenItemsBtn').click();
+  api.syncEditButtons = () => {
+    const n = api.hiddenCount();
+    el('hiddenBtn').hidden = !n;
+    el('hiddenBtn').innerHTML = glyph('eye-slash') + ' ' + n + ' hidden';
+    el('reviewCount').textContent = unique(state).length;
+    el('planNext').title = 'Prepare ' + fmtMonth(target);
+  };
+  el('eventModal').addEventListener('shown.bs.modal', () => {
+    el('title').focus();
+    el('title').select();
+  });
+  el('startTime').addEventListener('input', () => {
+    el('timing').disabled = !!el('startTime').value;
+  });
+  el('eventForm').addEventListener('keydown', (ev) => {
+    if ((ev.ctrlKey || ev.metaKey) && ev.key === 'Enter') {
+      ev.preventDefault();
+      el('eventForm').requestSubmit();
+    }
+  });
+  document.addEventListener('keydown', (ev) => {
+    if (
+      el('plannerDialog').open ||
+      document.querySelector('.modal.show') ||
+      ev.target.closest('input,textarea,select,[contenteditable]') ||
+      ev.metaKey ||
+      ev.ctrlKey ||
+      ev.altKey
+    )
+      return;
+    if (ev.key.toLowerCase() === 'n') {
+      ev.preventDefault();
+      el('addBtn').click();
+    }
+    if (ev.key === '/') {
+      ev.preventDefault();
+      el('searchInput').focus();
+    }
+  });
+}
+
+function reviewMonth(state, api, previous) {
+  const entries = unique(state),
+    selected = new Set();
+  panel(
+    'Review ' + fmtMonth(state.doc.month),
+    `<div class="reviewTools">
+    <input type="search" id="reviewSearch" placeholder="Find an event or venue" aria-label="Filter the month">
+    <select id="reviewFilter" aria-label="Show events"><option value="all">All visible events</option><option value="local">My events</option><option value="pending">Missing times</option><option value="check">Tentative or conflict</option><option value="private">Private</option></select>
+    <button id="addReview">${glyph('plus-lg')} Add event</button></div>
+    <p id="reviewSummary"></p><div id="reviewList"></div>
+    <footer class="reviewFooter"><button id="bulkHide" disabled>Hide selected</button><button class="primary" id="toProof">${glyph('file-earmark-richtext')} Community copy</button></footer>`,
+    true,
+  );
+  const list = el('reviewList'),
+    bulk = el('bulkHide');
+  const fromList = (fn) => {
+    const saved = {
+      query: el('reviewSearch').value,
+      filter: el('reviewFilter').value,
+      scroll: el('plannerDialog').scrollTop,
+      keys: new Set([...selected].map((it) => it.seriesKey)),
+    };
+    const month = state.doc.month;
+    const modal = el('eventModal');
+    const restore = () =>
+      modal.addEventListener(
+        'hidden.bs.modal',
+        () => {
+          if (state.doc.month === month && !el('plannerDialog').open) reviewMonth(state, api, saved);
+        },
+        { once: true },
+      );
+    modal.addEventListener('show.bs.modal', restore);
+    try {
+      fn();
+    } finally {
+      modal.removeEventListener('show.bs.modal', restore);
+    }
+  };
+  const update = () => {
+    bulk.disabled = !selected.size;
+    bulk.textContent = selected.size ? 'Hide ' + selected.size + ' selected this month' : 'Hide selected';
+  };
+  const render = () => {
+    const q = el('reviewSearch').value.toLowerCase().trim(),
+      f = el('reviewFilter').value;
+    const filtered = entries.filter((it) => {
+      if (![it.event.title, it.location, it.event.category, it.kind].some((a) => a?.toLowerCase().includes(q)))
+        return false;
+      return (
+        f === 'all' ||
+        (f === 'private' && it.event.visibility === 'private') ||
+        (f === 'local' && !builtin(it)) ||
+        (f === 'check' && (it.review || it.isTentative)) ||
+        (f === 'pending' && it.when === 'Time to be announced')
+      );
+    });
+    el('reviewSummary').textContent =
+      filtered.length +
+      ' of ' +
+      entries.length +
+      ' events · ' +
+      (state.filter === 'All' ? 'All audiences' : state.filter) +
+      ' · Hiding removes all dates of the selection this month. You can undo it.';
+    list.innerHTML =
+      filtered
+        .map((it, i) => {
+          const e = it.event;
+          const tag = [
+            it.when,
+            e.location,
+            it.kind,
+            e.visibility === 'private' ? 'Private' : '',
+            it.isTentative ? 'Tentative' : '',
+            it.review ? 'Check overlap' : '',
+          ]
+            .filter(Boolean)
+            .join(' · ');
+          return `<div class="reviewRow"><input type="checkbox" aria-label="Select ${esc(e.title)}" ${selected.has(it) ? 'checked' : ''}>
+      <button class="rowTitle" data-action="details"><strong>${shortDate(it.occurrenceDate)}${moreThanOne(it) ? ' – ' + shortDate(e.endDate) : ''}</strong><span>${esc(e.title)}<small>${esc(tag)}</small></span></button>
+      <div class="rowActions">${[
+        ['edit', 'pencil', 'Edit'],
+        ['move', 'calendar-event', 'Move'],
+        ['duplicate', 'copy', 'Duplicate'],
+        ['hide', 'eye-slash', 'Hide'],
+      ]
+        .map(
+          ([cmd, icon, label]) =>
+            `<button data-action="${cmd}" title="${label}" aria-label="${label} ${esc(e.title)}">${glyph(icon)} <span>${label}</span></button>`,
+        )
+        .join('')}</div></div>`;
+        })
+        .join('') || '<p>No matching events.</p>';
+    list.querySelectorAll('.reviewRow').forEach((r, i) => {
+      const it = filtered[i];
+      r.querySelector('input').onchange = (e) => {
+        if (e.target.checked) selected.add(it);
+        else selected.delete(it);
+        update();
+      };
+      r.querySelectorAll('[data-action]').forEach(
+        (b) => (b.onclick = () => fromList(() => api.run(b.dataset.action, it))),
+      );
+    });
+  };
+  bulk.onclick = () => {
+    if (!selected.size) return;
+    for (const it of selected) {
+      const [type, key] = hideKey(it, moreThanOne(it));
+      api.markHidden(type, key);
+    }
+    close();
+    api.save('bulk-hide');
+    api.notice(selected.size + ' events hidden for ' + fmtMonth(state.doc.month));
+  };
+  el('reviewSearch').oninput = render;
+  el('reviewFilter').onchange = render;
+  el('addReview').onclick = () =>
+    fromList(() => {
+      close();
+      el('addBtn').click();
+    });
+  el('toProof').onclick = () => {
+    close();
+    el('communityBtn').click();
+  };
+  if (previous) {
+    el('reviewSearch').value = previous.query;
+    el('reviewFilter').value = previous.filter;
+    entries.filter((it) => previous.keys.has(it.seriesKey)).forEach((it) => selected.add(it));
+    update();
+  }
+  render();
+  if (previous) el('plannerDialog').scrollTop = previous.scroll;
+}

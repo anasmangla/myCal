@@ -1,0 +1,14 @@
+{
+  "name": "mycal-planner",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/planner.mjs && node scripts/publish-calendar.mjs --check",
+    "build": "node scripts/build-host.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "html2canvas": "1.4.1",
+    "pdf-lib": "1.17.1"
+  }
+}

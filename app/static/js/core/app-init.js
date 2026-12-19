@@ -1,11 +1,11 @@
 import {syncSports} from '../features/sports.js';
 import { setup, remember, checkpoint } from './planner.js';
 import { el, esc, close } from '../ui/planner.js';
-import { makeSchedule, today } from '../features/schedule.js';
+import { makeSchedule, today, clock } from '../features/schedule.js';
 import { currentMonths } from '../storage/indexeddb.js';
 import { addTahirAcademySchedule } from '../data/tahir-academy-2026-2027.js';
 import { MONTH_NAMES, WEEKDAY_NAMES, AUDIENCE_CHOICES, AUDIENCE_COLORS, LEGACY_STORAGE_KEY, TITLE_STORAGE_PREFIX } from './constants.js';
-import { appState, pushUndo } from './state.js';
+import { appState } from './state.js';
 import { firstVisibleMonth, monthIso } from '../utils/dates.js';
 import { createDocumentForView } from '../models/document-model.js';
 import { normalizeEvent } from '../models/event-model.js';
@@ -24,7 +24,6 @@ import { usaJamaatSeriesLookup } from '../features/usa-jamaat.js';
 
 let eventModal;
 let activeDateContext = '';
-let activeEventContext = { eventId: '', occurrenceDate: '', sourceType: 'user', occurrenceKey: '', seriesKey: '', seriesSpanDays: 1, title: '' };
 let pendingCellEditorFocus = false;
 let activeDraggedCellImage = null;
 let calendarFitFrame = 0;
@@ -326,17 +325,6 @@ function supportsScopedAction(event, occurrenceDate) {
   return (isRecurring || isMultiDay) && eventOccursOnDate(event, occurrenceDate);
 }
 
-function askSeriesActionMode(event, actionVerb) {
-  const isRecurring = event.recurrenceType && event.recurrenceType !== 'none';
-  const intro = isRecurring ? 'This is a recurring event.' : 'This is a multi-day event.';
-  const affectSelectedDate = window.confirm(
-    `${intro}\n\nPress OK to ${actionVerb} only the selected date.\nPress Cancel to choose whether to ${actionVerb} the entire series.`
-  );
-  if (affectSelectedDate) return 'single';
-  const affectSeries = window.confirm(`${actionVerb.charAt(0).toUpperCase()}${actionVerb.slice(1)} the entire series?`);
-  return affectSeries ? 'all' : '';
-}
-
 function buildSingleOccurrenceDraft(event, occurrenceDate) {
   return normalizeEvent({
     ...event,
@@ -578,22 +566,13 @@ function rerender() {
     onDateContext: ({ date, x, y }) => {
       activeDateContext = date;
       updateDateContextLabels(date);
-      showMenu(document.getElementById('dateContextMenu'), x, y);
+      api.dateMenu(date,x,y);
     },
-    onEventContext: ({ eventId, occurrenceDate, sourceType, occurrenceKey, seriesKey, seriesSpanDays, title, x, y }) => {
-      activeEventContext = {
-        eventId,
-        occurrenceDate,
-        sourceType: sourceType || 'user',
-        occurrenceKey: occurrenceKey || '',
-        seriesKey: seriesKey || '',
-        seriesSpanDays: seriesSpanDays || 1,
-        title: title || '',
-      };
-      updateEventContextLabels();
-      showMenu(document.getElementById('eventContextMenu'), x, y);
+    onEventContext: (it,x,y)=>api.eventMenu(it,x,y),
+    onMoveEvent: ({eventId,targetDate,anchorDate})=>{
+      const it=appState.rows[anchorDate]?.find(row=>row.sourceEventId===eventId);
+      if(it&&anchorDate!==targetDate)api.run('move',it,targetDate);
     },
-    onMoveEvent: ({ eventId, targetDate, anchorDate }) => moveEvent(eventId, targetDate, anchorDate),
     onMoveCellImage: async ({ fromDate, toDate, attachmentId }) => {
       await moveImageBetweenCells({ state: appState, fromDate, toDate, attachmentId });
       if (appState.editingCell === fromDate || appState.editingCell === toDate) pendingCellEditorFocus = true;
@@ -735,13 +714,6 @@ function bindThemeControls() {
   syncControls();
 }
 
-function showMenu(menu, x, y) {
-  hideMenus();
-  menu.style.left = `${x}px`;
-  menu.style.top = `${y}px`;
-  menu.classList.remove('d-none');
-}
-
 function hideMenus() {
   document.querySelectorAll('.context-menu').forEach((menu) => menu.classList.add('d-none'));
 }
@@ -860,7 +832,7 @@ function usaJamaatOverrideDraft({ occurrenceDate, seriesKey, occurrenceKey, scop
     ? (source.endDate > end ? end : source.endDate)
     : occurrenceDate;
   return {
-    title: source?.title || activeEventContext.title || 'USA Jamaat event',
+    title: source?.title || 'USA Jamaat event',
     startDate,
     endDate,
     startTime: source?.startTime || '',
@@ -868,7 +840,8 @@ function usaJamaatOverrideDraft({ occurrenceDate, seriesKey, occurrenceKey, scop
     allDay: source?.allDay ?? true,
     audience: source?.audience || 'All',
     location: source?.location || '',
-    notes: source?.notes || 'Customized from the built-in USA Jamaat feed.',
+    notes: api.editNotes(source),
+    timePending:clock(source)==='Time to be announced',
     color: '#0f766e',
     labels: {},
     builtinOverride: {
@@ -898,7 +871,6 @@ function updateDateContextLabels(date) {
   const holidayBtn = document.getElementById('contextToggleHoliday');
   const islamicBtn = document.getElementById('contextToggleIslamic');
   const inVisibleMonth = !isOutsideVisibleMonth(date);
-  const outsideMonth = !inVisibleMonth;
   const holidayHidden = hiddenDateSet('holidays').has(date);
   const islamicHidden = hiddenDateSet('islamic').has(date);
   const holidayLabel = visibleHolidayLabelForDate(date);
@@ -906,33 +878,21 @@ function updateDateContextLabels(date) {
   const activeCell = appState.doc.cells[date];
   const imageCount = activeCell?.attachments?.length || 0;
   addEventBtn.classList.toggle('d-none', !inVisibleMonth);
-  addCellImageBtn.classList.toggle('d-none', !outsideMonth);
-  removeCellImagesBtn.classList.toggle('d-none', !outsideMonth);
+  addCellImageBtn.classList.remove('d-none');
+  removeCellImagesBtn.classList.toggle('d-none',!imageCount);
   modifyHolidayBtn.classList.toggle('d-none', !inVisibleMonth);
   modifyIslamicBtn.classList.toggle('d-none', !inVisibleMonth);
   holidayBtn.classList.toggle('d-none', !inVisibleMonth);
   islamicBtn.classList.toggle('d-none', !inVisibleMonth);
-  addCellImageBtn.disabled = !outsideMonth;
-  removeCellImagesBtn.disabled = !outsideMonth || imageCount === 0;
+  addCellImageBtn.disabled = false;
+  removeCellImagesBtn.disabled = imageCount === 0;
   removeCellImagesBtn.textContent = imageCount > 1 ? 'Remove all box images' : 'Remove box image';
   modifyHolidayBtn.disabled = !holidayLabel;
   modifyIslamicBtn.disabled = !islamicLabel;
   holidayBtn.textContent = holidayHidden ? 'Show U.S. holiday on this day' : 'Hide U.S. holiday on this day';
   islamicBtn.textContent = islamicHidden ? 'Show Islamic date on this day' : 'Hide Islamic date on this day';
-  holidayBtn.disabled = !inVisibleMonth || !appState.doc.settings.showUSHolidays;
-  islamicBtn.disabled = !inVisibleMonth || !appState.doc.settings.showIslamicDates;
-}
-
-function updateEventContextLabels() {
-  const modifyBtn = document.getElementById('contextModifyEvent');
-  const moveBtn = document.getElementById('contextMoveEvent');
-  const deleteBtn = document.getElementById('contextDeleteEvent');
-  const isUsaJamaat = activeEventContext.sourceType === 'usa-jamaat';
-  const isUserEvent = activeEventContext.sourceType === 'user';
-  modifyBtn.classList.toggle('d-none', false);
-  modifyBtn.textContent = isUsaJamaat ? 'Modify as custom event' : 'Modify event';
-  moveBtn.classList.toggle('d-none', !isUserEvent);
-  deleteBtn.textContent = isUsaJamaat ? 'Hide USA Jamaat event on this day' : 'Remove event';
+  holidayBtn.disabled = !inVisibleMonth || !appState.doc.settings.showUSHolidays || (!holidayLabel&&!holidayHidden);
+  islamicBtn.disabled = !inVisibleMonth || !appState.doc.settings.showIslamicDates || (!islamicLabel&&!islamicHidden);
 }
 
 function toggleHiddenDate(type, date) {
@@ -955,18 +915,18 @@ function isOutsideVisibleMonth(iso) {
   return !iso.startsWith(monthPrefix);
 }
 
-function moveEvent(eventId, targetDate, anchorDate) {
+function moveEvent(eventId, targetDate, anchorDate, moveMode) {
   const existing = appState.doc.events.find((item) => item.id === eventId);
   if (!existing || !targetDate || !anchorDate) return;
   const { start: monthStart, end: monthEnd } = monthBoundsIso();
-  appState.actionDate=anchorDate;
+  appState.actionDate=targetDate;
   if (targetDate < monthStart || targetDate > monthEnd) {
     flash('Moved event must stay within the current month.', 'danger');
     return;
   }
 
   if (supportsScopedAction(existing, anchorDate)) {
-    const moveMode = askSeriesActionMode(existing, 'move');
+
     if (!moveMode) return;
     if (moveMode === 'single') {
       if (!eventOccursOnDate(existing, anchorDate)) {
@@ -983,7 +943,7 @@ function moveEvent(eventId, targetDate, anchorDate) {
         labels: {},
         updatedAt: new Date().toISOString(),
       });
-      pushUndo(appState.doc);
+
       if (!deleteSingleEventOccurrence(existing, anchorDate)) {
         flash('Could not move the selected event date.', 'danger');
         return;
@@ -1002,8 +962,13 @@ function moveEvent(eventId, targetDate, anchorDate) {
   if (!Number.isFinite(delta) || delta === 0) return;
   const nextStart = shiftIsoDate(existing.startDate, delta);
   const nextEnd = shiftIsoDate(existing.endDate, delta);
+  if(nextStart<monthStart||nextEnd>monthEnd){
+    flash('Moving the entire range would change another month. Edit the start and end dates instead.', 'warning');
+    return;
+  }
   const updated = {
     ...existing,
+    recurrenceWeekdays: (existing.recurrenceWeekdays||[]).map(day=>String(((Number(day)+delta)%7+7)%7)),
     startDate: nextStart,
     endDate: nextEnd,
   };
@@ -1012,19 +977,6 @@ function moveEvent(eventId, targetDate, anchorDate) {
   appState.doc.events[index] = updated;
   schedulePersist(appState.doc, 'event-move', setLastSaved);
   rerender();
-}
-
-function askSeriesDeleteMode(event) {
-  const isRecurring = event.recurrenceType && event.recurrenceType !== 'none';
-  const intro = isRecurring ? 'This is a recurring event.' : 'This is a multi-day event.';
-  const deleteSelectedDate = window.confirm(
-    `${intro}\n\nChoose an option:\n• OK = Delete only this date.\n• Cancel = See options for deleting the full series or cancel completely.`
-  );
-  if (deleteSelectedDate) return 'single';
-  const deleteSeries = window.confirm(
-    'Delete the entire series?\n\n• OK = Delete entire series.\n• Cancel = Do not delete anything.'
-  );
-  return deleteSeries ? 'all' : '';
 }
 
 function eventSpanDays(event) {
@@ -1094,7 +1046,7 @@ function deleteSingleEventOccurrence(event, occurrenceDate) {
   return true;
 }
 
-function deleteUserEvent(eventId, occurrenceDate = '') {
+function deleteUserEvent(eventId, occurrenceDate = '', deleteMode='single') {
   const index = appState.doc.events.findIndex((item) => item.id === eventId);
   if (index < 0) return false;
 
@@ -1105,17 +1057,16 @@ function deleteUserEvent(eventId, occurrenceDate = '') {
   appState.actionDate=targetOccurrenceDate;
 
   if (!isRecurring && !isMultiDay) {
-    pushUndo(appState.doc);
+
     appState.doc.events.splice(index, 1);
     schedulePersist(appState.doc, 'event-delete', setLastSaved);
     rerender();
     return true;
   }
 
-  const deleteMode = askSeriesDeleteMode(event);
   if (!deleteMode) return false;
 
-  pushUndo(appState.doc);
+
   if (deleteMode === 'all') {
     appState.doc.events.splice(index, 1);
     schedulePersist(appState.doc, 'event-delete-series', setLastSaved);
@@ -1155,7 +1106,7 @@ function openEventModal(payload) {
   if (builtinOverride?.sourceType) setBuiltinEditState(builtinOverride);
 
   if (sourceEvent.id && supportsScopedAction(sourceEvent, occurrenceDate)) {
-    const editMode = askSeriesActionMode(sourceEvent, 'edit');
+    const editMode = payload.scope||'all';
     if (!editMode) return;
     if (editMode === 'single') {
       modalEvent = buildSingleOccurrenceDraft(sourceEvent, occurrenceDate);
@@ -1185,6 +1136,12 @@ function openEventModal(payload) {
   syncRecurrenceTypeFromWeekdays();
   document.getElementById('deleteEventBtn').classList.toggle('d-none', !modalEvent.id);
   document.getElementById('deleteEventBtn').dataset.occurrenceDate = occurrenceDate || modalEvent.startDate || '';
+  el('startDate').dataset.previous=el('startDate').value;
+  el('timing').disabled=!!el('startTime').value;
+  el('editorTitle').textContent=payload.copy?'Duplicate event':sourceEvent.id||builtinOverride?'Edit event':'Add event';
+  if(payload.copy)setEventScopeBanner('This is a new event. The original stays in place.');
+  el('deleteEventBtn').dataset.scope=payload.scope||'all';
+  el('deleteEventBtn').textContent=supportsScopedAction(sourceEvent,occurrenceDate)?'Delete entire series':'Delete event';
   eventModal.show();
 }
 
@@ -1305,20 +1262,41 @@ const api={
   go,empty,seed,snapshot,draw:rerender,copy:copyText,
   add:date=>openEventModal({startDate:date,endDate:date}),
   note:date=>openCellEditor({state:appState,date}),
-  edit(it){
-    if(it.event.league){
-      openBuiltinOverrideEditor({...it.event,id:'',builtinOverride:{sourceType:'sports',hideKey:it.occurrenceKey,hideType:'personal',message:'Saving creates a local copy and hides this game.'}});
-      return;
-    }
-    activeEventContext={...it,eventId:it.sourceEventId};
-    el('contextModifyEvent').click();
+  draft:openEventModal,
+  applyAppearance(){applyThemeSettings();api.syncControls()},
+  hiddenCount:()=>hiddenItemEntries().length,
+  markHidden:ensureHiddenDate,
+  editNotes:e=>(e?.notes||'').split('\n').filter(line=>!e.source||line!==e.timeLabel&&!line.startsWith('Venue:')).join('\n'),
+  original(it,scope){
+    if(it.event.league)return {...it.event,id:'',builtinOverride:{sourceType:'sports',hideKey:it.occurrenceKey,hideType:'personal',message:'Your edit replaces the game in this month only.'}};
+    return usaJamaatOverrideDraft({...it,scope});
   },
-  remove:it=>deleteUserEvent(it.sourceEventId,it.occurrenceDate),
+  edit(it,scope){
+    if(it.isUsaJamaat||it.event.league)return openBuiltinOverrideEditor(api.original(it,scope));
+    openEventModal({eventId:it.sourceEventId,occurrenceDate:it.occurrenceDate,scope});
+  },
+  reschedule(it,target,scope){
+    const day=it.occurrenceDate;
+    if(!it.isUsaJamaat&&!it.event.league)return moveEvent(it.sourceEventId,target,day,scope);
+    const draft=api.original(it,scope);
+    const offset=getSpanDays(day,target)-1;
+    const startDate=shiftIsoDate(draft.startDate,offset),endDate=shiftIsoDate(draft.endDate,offset);
+    if(isOutsideVisibleMonth(startDate)||isOutsideVisibleMonth(endDate)){
+      flash('That range extends beyond this month. Edit its dates instead.', 'warning');return;
+    }
+    const {hideKey,hideType}=draft.builtinOverride;
+    ensureHiddenDate(hideType,hideKey);
+    appState.doc.events.push(normalizeEvent({...draft,id:uuid(),startDate,endDate}));
+    appState.actionDate=target;
+    api.save('event-move');
+  },
+  remove:(it,scope)=>deleteUserEvent(it.sourceEventId,it.occurrenceDate,scope),
   hide(it,series){
     appState.actionDate=it.occurrenceDate;
     const target=it.isUsaJamaat?(series?'usaJamaatSeries':'usaJamaatOccurrences'):'personal';
     ensureHiddenDate(target,series?it.seriesKey:it.occurrenceKey);
     api.save((it.isUsaJamaat?'usa-jamaat':'personal')+(series?'-hide-series':'-hide'));
+    api.notice('Hidden · '+it.event.title+' · '+(series?'This month':formatMonthDate(it.occurrenceDate)));
   },
   save(reason){schedulePersist(appState.doc,reason,setLastSaved);rerender()},
   async replace(source,reason){
@@ -1362,7 +1340,9 @@ function bindMainUI() {
     const occurrenceDate = document.getElementById('editOccurrenceDate').value;
     const builtinOverride = builtinEditState();
     const isBuiltinOverride = Boolean(builtinOverride.sourceType && builtinOverride.hideType && builtinOverride.hideKey);
+    const original=appState.doc.events.find(e=>e.id===el('eventId').value);
     const payload = normalizeEvent({
+      labels:original?.title===el('title').value.trim()?original.labels:{},
       id: document.getElementById('eventId').value || uuid(),
       title: document.getElementById('title').value.trim(),
       startDate: document.getElementById('startDate').value,
@@ -1379,20 +1359,25 @@ function bindMainUI() {
       recurrenceType: document.getElementById('recurrenceType').value,
       recurrenceWeekdays: Array.from(document.querySelectorAll('#weekdayCheckboxes input:checked')).map((cb) => cb.value),
     });
+    if(payload.recurrenceType==='weekly'){
+      const startDay=new Date(payload.startDate+'T00:00Z').getUTCDay();
+      if(!payload.recurrenceWeekdays.some(d=>(Number(d)-startDay+7)%7<getSpanDays(payload.startDate,payload.endDate)))
+        return invalid('Select a weekday inside this date range or extend the end date.');
+    }
     if (editScopeMode === 'single' && sourceEventId && occurrenceDate) {
       const sourceEvent = appState.doc.events.find((item) => item.id === sourceEventId);
       if (!sourceEvent || !eventOccursOnDate(sourceEvent, occurrenceDate)) {
         flash('The selected event date could not be edited.', 'danger');
         return;
       }
-      pushUndo(appState.doc);
+
       if (!deleteSingleEventOccurrence(sourceEvent, occurrenceDate)) {
         flash('The selected event date could not be edited.', 'danger');
         return;
       }
       appState.doc.events.push({ ...payload, id: uuid() });
     } else {
-      pushUndo(appState.doc);
+
       if (isBuiltinOverride) {
         ensureHiddenDate(builtinOverride.hideType, builtinOverride.hideKey);
         appState.doc.events.push({ ...payload, id: uuid() });
@@ -1406,12 +1391,14 @@ function bindMainUI() {
     resetEventScopeState();
     eventModal.hide();
     rerender();
+    if(!Object.values(appState.rows).flat().some(it=>it.event.id===payload.id)&&appState.filter!=='All'&&!isBuiltinOverride&&editScopeMode!=='single')
+      flash('Event saved outside the current audience. Select All audiences to see it.', 'warning');
   });
 
   document.getElementById('deleteEventBtn').addEventListener('click', () => {
     const id = document.getElementById('eventId').value;
     const occurrenceDate = document.getElementById('deleteEventBtn').dataset.occurrenceDate || document.getElementById('startDate').value;
-    if (deleteUserEvent(id, occurrenceDate)) eventModal.hide();
+    if (deleteUserEvent(id, occurrenceDate,el('deleteEventBtn').dataset.scope)) eventModal.hide();
   });
   document.getElementById('eventModal').addEventListener('hidden.bs.modal', () => {
     resetEventScopeState();
@@ -1451,7 +1438,7 @@ function bindMainUI() {
   bindSidePanel({
     onSaveCell: () => {
       if (!appState.activeDate) return;
-      pushUndo(appState.doc);
+
       saveCellFromPanel({ state: appState });
       el('sidePanel').classList.add('d-none');
       schedulePersist(appState.doc, 'cell-note', setLastSaved);
@@ -1488,7 +1475,7 @@ function bindMainUI() {
   });
   contextCellImageInput.addEventListener('change', async (event) => {
     const file = event.target.files?.[0];
-    if (!file || !activeDateContext || !isOutsideVisibleMonth(activeDateContext)) return;
+    if (!file || !activeDateContext) return;
     try {
       appState.activeDate = activeDateContext;
       if (appState.editingCell === activeDateContext) pendingCellEditorFocus = true;
@@ -1544,12 +1531,12 @@ function bindMainUI() {
   });
   document.getElementById('contextAddCellImage').addEventListener('click', () => {
     hideMenus();
-    if (!activeDateContext || !isOutsideVisibleMonth(activeDateContext)) return;
+    if (!activeDateContext) return;
     contextCellImageInput.click();
   });
   document.getElementById('contextRemoveCellImages').addEventListener('click', async () => {
     hideMenus();
-    if (!activeDateContext || !isOutsideVisibleMonth(activeDateContext)) return;
+    if (!activeDateContext) return;
     const activeCell = appState.doc.cells[activeDateContext];
     if (!activeCell?.attachments?.length) return;
     const confirmed = window.confirm(activeCell.attachments.length > 1 ? 'Remove all images from this box?' : 'Remove this box image?');
@@ -1602,66 +1589,6 @@ function bindMainUI() {
     hideMenus();
     if (!activeDateContext) return;
     openBuiltinOverrideEditor(islamicOverrideDraft(activeDateContext));
-  });
-  document.getElementById('contextModifyEvent').addEventListener('click', () => {
-    hideMenus();
-    if (activeEventContext.sourceType === 'usa-jamaat') {
-      if (!activeEventContext.occurrenceDate) return;
-      const series = usaJamaatSeriesLookup.get(activeEventContext.seriesKey || '');
-      const scope = series && getSpanDays(series.startDate, series.endDate) > 1
-        ? askSeriesActionMode(
-          {
-            recurrenceType: 'none',
-            startDate: series.startDate,
-            endDate: series.endDate,
-          },
-          'edit'
-        )
-        : 'single';
-      if (!scope) return;
-      openBuiltinOverrideEditor(
-        usaJamaatOverrideDraft({
-          occurrenceDate: activeEventContext.occurrenceDate,
-          occurrenceKey: activeEventContext.occurrenceKey,
-          seriesKey: activeEventContext.seriesKey,
-          scope,
-        })
-      );
-      return;
-    }
-    if (!activeEventContext.eventId) return;
-    openEventModal({ eventId: activeEventContext.eventId, occurrenceDate: activeEventContext.occurrenceDate });
-  });
-  document.getElementById('contextMoveEvent').addEventListener('click', () => {
-    hideMenus();
-    const { eventId, occurrenceDate } = activeEventContext;
-    if (!eventId || !occurrenceDate) return;
-    const nextDate = window.prompt('Move event to start on (YYYY-MM-DD):', occurrenceDate);
-    if (!nextDate || !/^\d{4}-\d{2}-\d{2}$/.test(nextDate)) return;
-    moveEvent(eventId, nextDate, occurrenceDate);
-  });
-  document.getElementById('contextDeleteEvent').addEventListener('click', () => {
-    hideMenus();
-    const { eventId, sourceType, occurrenceKey, occurrenceDate, seriesKey, seriesSpanDays } = activeEventContext;
-    appState.actionDate=occurrenceDate;
-    if (sourceType === 'usa-jamaat') {
-      if (!occurrenceKey) return;
-      const deleteMode = seriesSpanDays > 1
-        ? askSeriesDeleteMode({ recurrenceType: 'none', startDate: occurrenceDate, endDate: shiftIsoDate(occurrenceDate, seriesSpanDays - 1) })
-        : 'single';
-      if (!deleteMode) return;
-      if (deleteMode === 'all' && seriesKey) {
-        toggleHiddenDate('usaJamaatSeries', seriesKey);
-        schedulePersist(appState.doc, 'usa-jamaat-hide-series', setLastSaved);
-      } else {
-        toggleHiddenDate('usaJamaatOccurrences', occurrenceKey);
-        schedulePersist(appState.doc, 'usa-jamaat-hide', setLastSaved);
-      }
-      rerender();
-      return;
-    }
-    if (!eventId) return;
-    deleteUserEvent(eventId, occurrenceDate);
   });
   document.addEventListener('click', (event) => {
     if (!event.target.closest('.context-menu')) hideMenus();

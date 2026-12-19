@@ -48,7 +48,7 @@ export function decorate(chip, it, bar = '') {
     chip.innerHTML += ' <span class="tba">· Time TBA</span>';
   if (it.kind === 'Personal') chip.style.backgroundColor = it.color;
 }
-export function paintBars(grid, rows, open) {
+export function paintBars(grid, rows, open, context) {
   const body = el('calendarBody');
   grid.forEach((week, i) => {
     const lanes = Array(7).fill(0);
@@ -79,12 +79,17 @@ export function paintBars(grid, rows, open) {
           item,
           (start < days[col] ? '← ' : '') + labelFor(item.event) + (end > days[last] ? ' →' : ''),
         );
-        btn.onclick = (ev) => {
+        const atPoint = (ev) => {
           const bounds = btn.getBoundingClientRect();
-          const offset = ev.detail
+          const offset = ev.clientX
             ? Math.floor(((ev.clientX - bounds.left) / bounds.width) * (last - col + 1))
             : 0;
-          open(same(Math.min(last, col + Math.max(offset, 0))) || item);
+          return same(Math.min(last, col + Math.max(offset, 0))) || item;
+        };
+        btn.onclick = (ev) => open(atPoint(ev));
+        btn.oncontextmenu = (ev) => {
+          ev.preventDefault();
+          context?.(atPoint(ev), ev.clientX, ev.clientY);
         };
         body.append(btn);
       }
@@ -145,6 +150,12 @@ export function inspector(it, api, state) {
     <h3>${esc(longDate(day))}</h3>
     <p>${esc(it.when)}${it.seriesSpanDays > 1 ? ' · Day ' + it.dayNumber + ' · ' + esc(dates) : ''}</p>
     ${it.review ? `<p class="notice">Review this date with the local organizer. It overlaps ${esc(it.review)}, a reserved date. Both events remain on the calendar.</p>` : ''}
+    <div class="panelActions eventTools"><button class="primary" id="customize"><i class="bi bi-pencil-square"></i> Edit event</button>
+    <button id="moveItem"><i class="bi bi-calendar-event"></i> Move</button>
+    <button id="dupeItem"><i class="bi bi-copy"></i> Duplicate</button>
+    <button id="hideItem"><i class="bi bi-eye-slash"></i> ${it.seriesSpanDays > 1 ? 'Hide this date' : it.isUsaJamaat || e.league ? 'Remove from my calendar' : 'Hide'}</button>
+    ${it.seriesSpanDays > 1 ? '<button id="hideSeries"><i class="bi bi-calendar-x"></i> Hide series this month</button>' : ''}
+    ${it.isUsaJamaat || e.league ? '' : '<button id="removeItem" class="text-danger"><i class="bi bi-trash3"></i> Delete</button>'}</div>
     <div class="info"><small>Venue</small>${esc(e.location || 'To be announced')}
     ${maps.map((m) => `<a href="${esc(m.url)}" target="_blank" rel="noopener">${esc(m.name)} · ${esc(m.address)} ↗</a>`).join('')}
     ${!maps.length && !remote && !e.federalHoliday && !e.league ? `<a href="${directory}" target="_blank" rel="noopener">Find a local mosque ↗</a>` : ''}
@@ -153,16 +164,12 @@ export function inspector(it, api, state) {
     ${it.isUsaJamaat || maps.length ? `<a href="${contact}" target="_blank" rel="noopener">${remote ? 'Request access from the organizer' : 'Contact the organizer'} ↗</a>` : ''}
     ${notes ? '<small>Notes</small><div class="note">' + esc(notes) + '</div>' : ''}</div>
     ${review ? `<div class="reviewForm"><h3>Follow-up on this device</h3><label>Reviewer<input id="owner" value="${esc(reminder.owner || '')}" placeholder="Unassigned"></label><label>Next check<input type="date" id="checkDate" value="${esc(reminder.date || '')}"></label><button id="saveReview">Save follow-up</button></div>` : ''}
-    <div class="panelActions"><button class="primary" id="customize">${it.isUsaJamaat || e.league ? 'Customize' : 'Edit event'}</button>
-    <button id="hideItem">Hide this date</button>${it.seriesSpanDays > 1 ? '<button id="hideSeries">Hide series this month</button>' : ''}
-    ${it.isUsaJamaat || e.league ? '' : '<button id="removeItem" class="text-danger">Delete</button>'}</div>
     <button class="quiet" id="showDay">All events on ${shortDate(day)} →</button>`,
   );
   el('showDay').onclick = () => dayInfo(state, day, api);
-  el('customize').onclick = () => {
-    close();
-    api.edit(it);
-  };
+  el('customize').onclick = () => api.run('edit', it);
+  el('moveItem').onclick = () => api.run('move', it);
+  el('dupeItem').onclick = () => api.run('duplicate', it);
   el('hideItem').onclick = () => {
     close();
     api.hide(it, false);
@@ -175,7 +182,7 @@ export function inspector(it, api, state) {
   if (el('removeItem'))
     el('removeItem').onclick = () => {
       close();
-      api.remove(it);
+      api.run('remove', it);
     };
   if (review)
     el('saveReview').onclick = () => {
@@ -244,7 +251,13 @@ export function refreshViews(state, api) {
     ${rows.map(entry).join('')}${note ? '<p class="note">' + esc(note) + '</p>' : ''}`;
     section.querySelector('.daylink').onclick = () => dayInfo(state, date, api);
     section.querySelector('.addHere').onclick = () => api.add(date);
-    section.querySelectorAll('.entry').forEach((btn, n) => (btn.onclick = () => api.inspect(rows[n])));
+    section.querySelectorAll('.entry').forEach((btn, n) => {
+      btn.onclick = () => api.inspect(rows[n]);
+      btn.oncontextmenu = (ev) => {
+        ev.preventDefault();
+        api.eventMenu(rows[n], ev.clientX, ev.clientY);
+      };
+    });
     agenda.append(section);
   }
 }
