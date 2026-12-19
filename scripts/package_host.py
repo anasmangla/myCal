@@ -10,7 +10,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 def pack(output):
     dist = Path(__file__).resolve().parents[1] / 'dist'
     files = json.loads((dist / 'files.json').read_text(encoding='utf-8'))
-    assert {'index.html', 'planner-live.js', 'fresh-page.js', '.htaccess', 'calendar.ics'} <= set(files)
+    assert {'index.html', 'planner-live.js', 'fresh-page.js', 'sync.php', '.htaccess', 'calendar.ics'} <= set(files)
     output.parent.mkdir(exist_ok=True, parents=True)
     with ZipFile(output, 'w') as archive:
         for name in files:

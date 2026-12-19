@@ -1,0 +1,96 @@
+"""Integration test for the isolated PHP calendar. Never contacts a live account."""
+import hashlib
+import http.cookiejar
+import json
+import os
+from pathlib import Path
+import secrets
+import shutil
+import socket
+import subprocess
+import tempfile
+import time
+import unittest
+import urllib.error
+import urllib.request
+
+
+@unittest.skipUnless(shutil.which("php"), "PHP CLI not installed")
+class OwnerCalendar(unittest.TestCase):
+    def setUp(self):
+        with socket.socket() as sock:
+            sock.bind(("127.0.0.1", 0))
+            address = "127.0.0.1:" + str(sock.getsockname()[1])
+        self.origin = "http://" + address
+        self.password = secrets.token_hex(16)
+        self.code = secrets.token_urlsafe(24)
+        where = tempfile.TemporaryDirectory()
+        self.addCleanup(where.cleanup)
+        (Path(where.name) / "activation.sha256").write_text(
+            hashlib.sha256(self.code.encode()).hexdigest(), encoding="ascii"
+        )
+        server = subprocess.Popen(
+            ["php", "-S", address, "-t", str(Path(__file__).resolve().parents[1] / "hosting")],
+            env={**os.environ, "MYCAL_TEST_DIR": where.name},
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        self.addCleanup(server.wait, 5)
+        self.addCleanup(server.terminate)
+        self.client = self.browser()
+        for attempt in range(50):
+            try:
+                self.assertTrue(self.call("status")["setup"])
+                break
+            except urllib.error.URLError:
+                if attempt == 49:
+                    raise
+                time.sleep(.04)
+
+    def browser(self):
+        return urllib.request.build_opener(urllib.request.ProxyHandler({}),
+            urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+
+    def call(self, action, status=200, origin=None, **data):
+        req = urllib.request.Request(
+            self.origin + "/sync.php", json.dumps({"action": action, **data}).encode(),
+            {"Content-Type": "application/json", "Origin": origin or self.origin, "X-MyCal": "1"},
+        )
+        try:
+            response = self.client.open(req, timeout=6)
+        except urllib.error.HTTPError as error:
+            response = error
+        with response:
+            self.assertEqual(status, response.code)
+            self.assertIn("no-store", response.headers["Cache-Control"])
+            return json.load(response)
+
+    def test_account_lifecycle_and_conflicts(self):
+        self.call("open", 401)
+        self.call("save", 401)
+        self.call("status", 403, origin="https://example.org")
+        self.call("activate", 401, code="wrong", newPassword=self.password)
+        self.call("activate", code=self.code, newPassword=self.password)
+        first = self.client
+        self.client = self.browser()
+        self.call("activate", 409, code=self.code, newPassword=self.password)
+        self.call("login", password=self.password)
+        key = "2027-01"
+        doc = dict(month=key, docId="test", title="January", events=[], cells={},
+                   settings={}, attachments={}, updatedAt="2027-01-01")
+        args = {"id": secrets.token_hex(18), "docs": [{"doc": doc, "base": ""}]}
+        result = self.call("save", **args)
+        self.assertEqual(result, self.call("save", **args))
+        self.client = first
+        self.assertEqual(self.call("open")["months"][key]["doc"], doc)
+        args["id"] = secrets.token_hex(18)
+        self.call("save", 409, **args)
+        args["docs"][0]["base"] = result["revisions"][key]
+        self.call("save", **args)
+        self.assertEqual(len(self.call("history", month=key)["rows"]), 2)
+        self.call("password", password=self.password, newPassword=secrets.token_hex(16))
+        self.call("logout")
+        self.call("history", 401, month=key)
+
+
+if __name__ == "__main__":
+    unittest.main()

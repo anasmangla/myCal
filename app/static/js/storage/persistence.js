@@ -1,3 +1,4 @@
+import {hosted, noteCloud} from './cloud.js';
 import { commitMonth } from './indexeddb.js';
 import { saveMeta, getMeta } from './local-meta.js';
 
@@ -12,19 +13,19 @@ function status(text, error = false) {
   el.disabled = !error;
 }
 export function showSaved() {
-  if (!pending && !failure) status('Saved on this device');
+  if (!pending && !failure) hosted?noteCloud():status('Saved on this device');
 }
 export function persistDocument(doc, reason = 'edit') {
   doc.updatedAt = new Date().toISOString();
   const snapshot = structuredClone(doc);
   pending++;
-  status('Saving on this device…');
+  status(hosted?'Saving to Bluehost…':'Saving on this device…');
   writes = writes
     .catch(() => {})
     .then(async () => {
       try {
         await commitMonth(snapshot, reason);
-        saveMeta({
+        if(!hosted)saveMeta({
           ...getMeta(),
           lastDocId: snapshot.docId,
           lastSavedAt: snapshot.updatedAt,

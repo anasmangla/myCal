@@ -1,3 +1,4 @@
+import {hosted} from '../storage/cloud.js';
 import { panel, el, esc, close } from './planner.js';
 import { currentMonths, historyFor, importMonths } from '../storage/indexeddb.js';
 import { downloadText } from '../utils/dom.js';
@@ -116,7 +117,7 @@ export function bindRecovery(state, api) {
     const conflicts = docs.filter((doc) => existing.has(doc.month)).map((doc) => doc.month);
     panel(
       'Review all months',
-      `<p>${docs.length} saved months · Includes private entries and images. This file stays on your device.</p>
+      `<p>${docs.length} saved months · Includes private entries and images. ${hosted?'Restoring sends these months to your private calendar on Bluehost.':'This file stays on your device.'}</p>
       <div class="snapshot">${docs.map((doc) => `<div><strong>${esc(doc.month)}</strong> · ${stats(doc)}</div>`).join('')}</div>
       <p>${conflicts.length ? 'Replaces saved versions for ' + esc(conflicts.join(', ')) + '. You can recover each previous version in Settings.' : 'All months are new.'} Other months stay unchanged.</p>
       <div class="panelActions"><button class="primary" id="confirmAll">Restore all months</button><button id="cancelImport">Cancel</button></div>`,
@@ -130,16 +131,18 @@ export function bindRecovery(state, api) {
         await importMonths(docs);
         close();
         await api.go(months.has(archive.active) ? archive.active : docs[0].month);
-        flash('Restored ' + docs.length + ' saved months on this device.');
+        flash('Restored ' + docs.length + ' months.');
       } catch {
         button.disabled = false;
         flash('Import failed. Check your available storage.', 'danger');
       }
     };
   }
+  api.reviewArchive=reviewArchive;
   el('historyBtn').onclick = async () => {
     await flushed();
-    const docs = await historyFor(state.doc.month);
+    let docs;
+    try{docs=await historyFor(state.doc.month)}catch(e){flash(e.message,'danger');return}
     panel(
       'Recovery · ' + state.doc.month,
       `<p>Select a saved version to preview it. Your current version stays in history.</p>

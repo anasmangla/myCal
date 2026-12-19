@@ -1,3 +1,4 @@
+import { hosted, cloudMonths, cloudHistory, stageCloud } from './cloud.js';
 import { createDocumentForView } from '../models/document-model.js';
 import { DB_NAME, DB_VERSION, STORES, MAX_AUTOSAVES } from '../core/constants.js';
 
@@ -60,9 +61,10 @@ async function getAll(storeName) {
 
 export const saveDocument = (doc) => put(STORES.DOCUMENTS, doc);
 export const getDocument = (docId) => get(STORES.DOCUMENTS, docId);
-export const putAttachment = (key, dataUrl) => put(STORES.ATTACHMENTS, { key, dataUrl });
+export const putAttachment = (key, dataUrl) =>
+  hosted ? Promise.resolve() : put(STORES.ATTACHMENTS, { key, dataUrl });
 export const getAttachment = async (key) => (await get(STORES.ATTACHMENTS, key))?.dataUrl || null;
-export const deleteAttachment = (key) => remove(STORES.ATTACHMENTS, key);
+export const deleteAttachment = (key) => (hosted ? Promise.resolve() : remove(STORES.ATTACHMENTS, key));
 
 export function newestByMonth(docs) {
   const map = new Map();
@@ -74,10 +76,15 @@ export function newestByMonth(docs) {
 }
 
 export async function currentMonths() {
+  if (hosted) return cloudMonths();
+  return originalMonths();
+}
+export async function originalMonths() {
   return newestByMonth(await getAll(STORES.DOCUMENTS));
 }
 
 export async function historyFor(month) {
+  if (hosted) return cloudHistory(month);
   const snapshots = (await getAll(STORES.AUTOSAVES)).filter((r) => r.snapshot?.month === month);
   for (const doc of await getAll(STORES.DOCUMENTS)) {
     if (doc.month !== month || snapshots.some((r) => r.docId === doc.docId && r.updatedAt === doc.updatedAt))
@@ -100,6 +107,11 @@ function monthsOf(event) {
 
 // A full backup already includes each month's copy of shared events.
 export async function importMonths(months) {
+  if (hosted)
+    return stageCloud(
+      months.map((d) => ({ ...d, docId: crypto.randomUUID(), updatedAt: new Date().toISOString() })),
+      'restore backup',
+    );
   const db = await openDb();
   const updatedAt = new Date().toISOString();
   return new Promise((resolve, reject) => {
@@ -131,8 +143,39 @@ export async function importMonths(months) {
   });
 }
 
+function projections(doc, latest) {
+  const previous = latest.get(doc.month);
+  const changed = new Map([[doc.month, doc]]);
+  const before = new Map((previous?.events || []).map((e) => [e.id, e]));
+  const after = new Map(doc.events.map((e) => [e.id, e]));
+  for (const id of new Set([...before.keys(), ...after.keys()])) {
+    const old = before.get(id),
+      next = after.get(id);
+    if (JSON.stringify(old) === JSON.stringify(next)) continue;
+    // The original Buffalo break is a pair of intentionally clipped local records.
+    const oldMonths = old && old.startDate.slice(0, 7) !== old.endDate.slice(0, 7) ? monthsOf(old) : [];
+    const newMonths =
+      next && (oldMonths.length || next.startDate.slice(0, 7) !== next.endDate.slice(0, 7))
+        ? monthsOf(next)
+        : [];
+    for (const key of new Set([...oldMonths, ...newMonths])) {
+      if (key === doc.month) continue;
+      const [year, month] = key.split('-').map(Number);
+      const target =
+        changed.get(key) ||
+        latest.get(key) ||
+        createDocumentForView({ year, month, docId: crypto.randomUUID() });
+      target.events = target.events.filter((e) => e.id !== id);
+      if (newMonths.includes(key)) target.events.push(next);
+      target.updatedAt = doc.updatedAt;
+      changed.set(key, target);
+    }
+  }
+  return changed;
+}
 // Commit all projections of a range and their recovery points together.
 export async function commitMonth(doc, reason) {
+  if (hosted) return stageCloud(projections(doc, cloudMonths()).values(), reason);
   const db = await openDb();
   return new Promise((resolve, reject) => {
     const tx = db.transaction([STORES.DOCUMENTS, STORES.AUTOSAVES], 'readwrite');
@@ -149,33 +192,7 @@ export async function commitMonth(doc, reason) {
     const request = docs.getAll();
     request.onsuccess = () => {
       const latest = newestByMonth(request.result);
-      const previous = latest.get(doc.month);
-      const changed = new Map([[doc.month, doc]]);
-      const before = new Map((previous?.events || []).map((e) => [e.id, e]));
-      const after = new Map(doc.events.map((e) => [e.id, e]));
-      for (const id of new Set([...before.keys(), ...after.keys()])) {
-        const old = before.get(id),
-          next = after.get(id);
-        if (JSON.stringify(old) === JSON.stringify(next)) continue;
-        // The original Buffalo break is a pair of intentionally clipped local records.
-        const oldMonths = old && old.startDate.slice(0, 7) !== old.endDate.slice(0, 7) ? monthsOf(old) : [];
-        const newMonths =
-          next && (oldMonths.length || next.startDate.slice(0, 7) !== next.endDate.slice(0, 7))
-            ? monthsOf(next)
-            : [];
-        for (const key of new Set([...oldMonths, ...newMonths])) {
-          if (key === doc.month) continue;
-          const [year, month] = key.split('-').map(Number);
-          const target =
-            changed.get(key) ||
-            latest.get(key) ||
-            createDocumentForView({ year, month, docId: crypto.randomUUID() });
-          target.events = target.events.filter((e) => e.id !== id);
-          if (newMonths.includes(key)) target.events.push(next);
-          target.updatedAt = doc.updatedAt;
-          changed.set(key, target);
-        }
-      }
+      const changed = projections(doc, latest);
       for (const item of changed.values()) {
         docs.put(item);
         history.add({

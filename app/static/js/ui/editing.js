@@ -4,7 +4,11 @@ import { flash } from './toasts.js';
 
 export const glyph = (name) => `<i aria-hidden="true" class="bi bi-${name}"></i>`;
 const fmtMonth = (key) =>
-  new Date(key + '-01T12:00Z').toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  new Date(key + '-01T12:00Z').toLocaleDateString('en-US', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
 const builtin = (it) => it.isUsaJamaat || it.event.league;
 const moreThanOne = (it) => it.seriesSpanDays > 1 || it.event.recurrenceType === 'weekly';
 const displayed = (state) =>
@@ -70,7 +74,9 @@ function datePicker(state, api, it, scope, duplicate) {
     const date = input.value;
     el('commitDate').disabled = !input.checkValidity() || (!duplicate && date === day);
     if (!input.checkValidity()) {
-      el('targetSummary').textContent = duplicate ? 'Pick a destination date.' : 'Choose a date in this month.';
+      el('targetSummary').textContent = duplicate
+        ? 'Pick a destination date.'
+        : 'Choose a date in this month.';
       return;
     }
     const matches = (state.rows[date] || []).filter((x) => x.seriesKey !== it.seriesKey);
@@ -174,6 +180,41 @@ export function bindEditing(state, api) {
         }
       },
     );
+  };
+  api.drop = (it, target) => {
+    if (it.occurrenceDate === target || !target.startsWith(state.doc.month)) return;
+    dismiss();
+    const others = (state.rows[target] || []).filter((x) => x.seriesKey !== it.seriesKey);
+    const repeated = moreThanOne(it);
+    const src = builtin(it) ? api.original(it, 'all') : it.event;
+    const delta = (Date.parse(target) - Date.parse(it.occurrenceDate)) / 86400000;
+    const from = shift(src.startDate, delta),
+      to = shift(src.endDate, delta);
+    const within = from.startsWith(state.doc.month) && to.startsWith(state.doc.month);
+    panel(
+      'Move or duplicate?',
+      `<div class="dropReview"><h3>${esc(it.event.title)}</h3>
+      <div class="dropDates"><span>${shortDate(it.occurrenceDate)}</span>${glyph('arrow-right')}<strong>${longDate(target)}</strong></div>
+      <p>${esc(it.when)}${it.event.visibility === 'private' ? ' · Private' : ''}</p>
+      ${others.length ? '<p class="dropOther">Also scheduled • ' + esc(others.map((x) => x.event.title).join(', ')) + '</p>' : ''}
+      ${
+        repeated
+          ? `<label class="dropRange"><input type="checkbox" id="dropSeries" ${within ? '' : 'disabled'}> ${builtin(it) ? 'All dates this month' : 'Entire series'} · ${shortDate(from)} – ${shortDate(to)}</label>
+      <small>${within ? 'Leave unchecked to change only ' + shortDate(it.occurrenceDate) + '.' : 'The series would cross the month boundary. Only this date will change.'}</small>`
+          : ''
+      }
+      <p>Move changes the date. Duplicate keeps the original and adds a copy.</p>
+      <div class="panelActions"><button id="dropCancel">${glyph('x-lg')} Cancel</button><button id="dropDuplicate">${glyph('copy')} Duplicate</button><button id="dropMove" class="primary">${glyph('calendar-event')} Move</button></div></div>`,
+    );
+    el('dropCancel').onclick = close;
+    el('dropCancel').focus({ preventScroll: true });
+    for (const id of ['dropDuplicate', 'dropMove'])
+      el(id).onclick = () => {
+        const scope = el('dropSeries')?.checked ? 'all' : 'single';
+        close();
+        if (id === 'dropDuplicate') api.copyDrop(it, target, scope);
+        else api.reschedule(it, target, scope);
+      };
   };
   api.eventMenu = (it, x, y) => {
     const item = (action, icon, label) =>
@@ -285,7 +326,7 @@ export function bindEditing(state, api) {
   });
   document.addEventListener('keydown', (ev) => {
     if (
-      el('plannerDialog').open ||
+      document.querySelector('dialog[open]') ||
       document.querySelector('.modal.show') ||
       ev.target.closest('input,textarea,select,[contenteditable]') ||
       ev.metaKey ||
@@ -351,7 +392,9 @@ function reviewMonth(state, api, previous) {
     const q = el('reviewSearch').value.toLowerCase().trim(),
       f = el('reviewFilter').value;
     const filtered = entries.filter((it) => {
-      if (![it.event.title, it.location, it.event.category, it.kind].some((a) => a?.toLowerCase().includes(q)))
+      if (
+        ![it.event.title, it.location, it.event.category, it.kind].some((a) => a?.toLowerCase().includes(q))
+      )
         return false;
       return (
         f === 'all' ||

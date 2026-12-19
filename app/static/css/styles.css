@@ -814,31 +814,9 @@ body {
   visibility: hidden !important;
 }
 
-@media (max-width: 992px) {
-  .action-bar {
-    overflow-x: auto;
-    padding-bottom: 0.2rem;
-  }
-}
 
-@media (max-width: 576px) {
-  .settings-grid {
-    grid-template-columns: 1fr;
-  }
 
-  .help-grid {
-    grid-template-columns: 1fr;
-  }
 
-  .share-guide-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .hidden-item-card {
-    flex-direction: column;
-    align-items: stretch;
-  }
-}
 
 @page {
   size: letter landscape;

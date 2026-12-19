@@ -1,3 +1,4 @@
+import {enableEventDrag} from './drag.js';
 import { buildMonthGrid, isoDate } from '../utils/dates.js';
 import { WEEKDAY_NAMES } from '../core/constants.js';
 import { decorate, paintBars, isBar } from './planner.js';
@@ -313,11 +314,6 @@ export function renderCalendar({
         cell.addEventListener('drop', (event) => {
           event.preventDefault();
           cell.classList.remove('drop-target');
-          const parsed = parseDragPayload(event.dataTransfer?.getData('text/plain'));
-          if (parsed?.eventId && parsed?.anchorDate) {
-            onMoveEvent({ eventId: parsed.eventId, targetDate: key, anchorDate: parsed.anchorDate });
-            return;
-          }
           onDropImage(key, event.dataTransfer?.files || []);
         });
       } else {
@@ -462,12 +458,7 @@ export function renderCalendar({
           onEventContext?.(item,event.clientX,event.clientY);
         });
         bindLongPress(chip,({x,y})=>onEventContext?.(item,x,y));
-        chip.draggable = Boolean(!item.event.league && item.sourceType === 'user' && item.sourceEventId && !item.isHoliday);
-        chip.addEventListener('dragstart', (event) => {
-          if (item.sourceType !== 'user' || !item.sourceEventId || item.isHoliday) return;
-          event.dataTransfer.effectAllowed = 'move';
-          event.dataTransfer.setData('text/plain', JSON.stringify({ eventId: item.sourceEventId, anchorDate: item.occurrenceDate || key }));
-        });
+        enableEventDrag(chip,()=>item,onMoveEvent);
         list?.appendChild(chip);
       });
 
@@ -526,5 +517,5 @@ export function renderCalendar({
       monthGrid.appendChild(cell);
     });
   });
-  paintBars(grid,events,onInspect,onEventContext);
+  paintBars(grid,events,onInspect,onEventContext,onMoveEvent);
 }

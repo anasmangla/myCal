@@ -1,14 +1,22 @@
 # myCal
 
-## Publishing the static planner
+## Publishing the desktop calendar
 
-GitHub Pages serves the repository's static planner. The Flask app is a separate legacy entry point.
+[Anasonix](https://anasonix.com/myCal/) serves the password-protected desktop edition. GitHub Pages serves a separate browser-local calendar and the public subscription. The Flask app is a separate legacy entry point.
 
 For **Bluehost**, run `npm ci`, `npm test`, `npm run build` and `python scripts/package_host.py`. Extract `dist/myCal-Bluehost.zip` in the domain's document root. The ZIP contains the public `myCal/` folder only. The build keeps a small stable entry page and loads the latest interface, CSS and schedules in one bundle. PDF and image libraries load on demand. The service worker covers calendar page navigations under `/myCal/` only. It uses the network without saving calendar data or caching responses. The directory's Apache file requests no caching for the entry point, worker, bundle and subscription. The browser address stays the same between releases.
 
-**Monthly workflow** — Choose Plan next month or Review events. Edit a row, duplicate a date or hide several selections together. Right-click on a day to add events, paste or annotate it. The Community copy preview downloads a US Letter PDF or a PNG from the same image. It excludes private events and private notes. Public images require opt-in. Use Print options for selectable text or large-print details. Edits stay in this browser. Only a deliberate update of the published source changes the shared subscription.
+**Monthly workflow** — Choose Plan next month or Review events. Edit a row, duplicate a date or hide several selections together. Right-click on a day to add events, paste or annotate it. The Community copy preview downloads a US Letter PDF or a PNG from the same image. It excludes private events and private notes. Public images require opt-in. Use Print options for selectable text or large-print details. Drag a calendar event to another date and choose Cancel, Move or Duplicate. Dragging starts with a single date and offers a whole-series option when the range fits. Wait for Saved on Bluehost before closing the browser. The site saves each edit after you commit it and checks for other computers' changes while the editor is idle. On a conflict, download your copy before opening the newer calendar. Only a deliberate update of the published source changes the shared subscription.
 
-Use **Export → Back up all months** in the original browser, then **Settings → Import backup** at the new address. Review the months before restoring. The JSON contains private data. Keep it off the public server. It includes the latest version of each month. Older recovery versions and device preferences stay in the original browser.
+### Owner access on Bluehost
+
+The public ZIP includes no account credentials. PHP runs at `/myCal/sync.php` on https://anasonix.com. A protected directory named `.mycal-vault` sits three levels above the PHP directory, outside the document root. On a fresh installation create that directory with owner-only access and put a SHA-256 hex digest of a randomly generated one-time setup code in `activation.sha256`. Keep the actual setup code offline. Never deploy this directory into the site or add it to version control. Normal upgrades update only the public ZIP and preserve the private directory.
+
+On the original computer enter the setup code, choose a new password and opt to copy previous local months. A successful activation consumes the setup code. Use Account for password changes, sign-out or reviewing older local copies. Password changes revoke existing sessions on other computers. Sessions last up to 12 hours. The server keeps ten versions per month. Back up the private directory independently and keep backup JSON off the public web. A save request is limited to 12 MB and host limits may be lower. Private calendar data travels over HTTPS and is stored in files accessible to the hosting account. No password or saved month is part of the public subscription.
+
+Run `python tests/test_hosted.py` with PHP CLI installed to test authenticated persistence against an isolated temporary directory. The built-in PHP test server is limited to loopback and needs an explicit MYCAL_TEST_DIR.
+
+For manual transfers between the Pages and Anasonix sites, use **Export → Back up all months** in the original browser, then **Settings → Import backup** at the new address. Review the months before restoring. The JSON contains private data. Keep it off the public server. It includes the latest version of each month. A manual JSON transfer excludes older versions and device preferences.
 
 All times use America/New_York. Team switches start off. Enabling one requests its season schedule from ESPN. The browser keeps a local cache and uses `data/buffalo-games.js` as a fallback. Games without a confirmed date and time stay in the schedule notice. The public feed includes the 2027 national schedule and 2026 Buffalo classes plus no-class notices. Only national classes appear in 2027. Personal entries, sports and National Amila meetings are excluded.
 

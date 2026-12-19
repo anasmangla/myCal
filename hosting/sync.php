@@ -1,0 +1,174 @@
+<?php
+// Single calendar owner. Keep the private directory outside every web root.
+declare(strict_types=1);
+ini_set('display_errors', '0');
+umask(0077);
+header('Content-Type: application/json; charset=utf-8');
+header('Cache-Control: private, no-store, max-age=0, must-revalidate');
+header('CDN-Cache-Control: no-store');
+header('Cloudflare-CDN-Cache-Control: no-store');
+header('X-Content-Type-Options: nosniff');
+header("Content-Security-Policy: default-src 'none'; frame-ancestors 'none'");
+header('X-Robots-Tag: noindex');
+function reply($data, int $status=200): void {
+    http_response_code($status);
+    echo json_encode($data, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+    exit;
+}
+function reject(string $message, int $status=400): void { reply(['error'=>$message], $status); }
+set_exception_handler(function(Throwable $e) { reject('Calendar storage is unavailable. Please retry.', 503); });
+function readJSON(string $name, $default=null) {
+    if (!is_file($name)) return $default;
+    return json_decode(file_get_contents($name), false, 128, JSON_THROW_ON_ERROR);
+}
+function storeJSON(string $name, $data): void {
+    $contents = json_encode($data, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+    $temp = $name . '.' . bin2hex(random_bytes(10)) . '.tmp';
+    if (file_put_contents($temp, $contents) !== strlen($contents) || !rename($temp, $name)) {
+        @unlink($temp);
+        reject('The server could not save. Keep this tab open and retry.', 503);
+    }
+}
+function monthKey($month): bool {
+    return is_string($month) && preg_match('/^[1-9][0-9]{3}-(0[1-9]|1[012])$/D', $month) === 1;
+}
+function newPassword($password): string {
+    if (!is_string($password) || strlen($password)<14 || strlen($password)>72 || strpos($password,"\0")!==false)
+        reject('Use a passphrase of 14 to 72 bytes.');
+    return password_hash($password, PASSWORD_BCRYPT, ['cost'=>12]);
+}
+function signIn($owner): void {
+    if (!session_regenerate_id(true)) reject('Sign in failed.', 503);
+    $_SESSION = ['epoch'=>$owner->epoch, 'until'=>time()+43200];
+}
+function validPassword($pass, $owner): bool {
+    return is_string($pass) && strlen($pass)<=72 && strpos($pass,"\0")===false &&
+        $owner && password_verify($pass, $owner->hash);
+}
+$dev = PHP_SAPI === 'cli-server' && in_array($_SERVER['REMOTE_ADDR'], ['127.0.0.1','::1'],true);
+$origin = $dev ? 'http://'.$_SERVER['HTTP_HOST'] : 'https://anasonix.com';
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' || ($_SERVER['HTTP_ORIGIN']??'') !== $origin ||
+    ($_SERVER['HTTP_X_MYCAL']??'') !== '1' ||
+    strtolower(trim(explode(';',$_SERVER['CONTENT_TYPE']??'')[0])) !== 'application/json') {
+    reject('Use the calendar to sign in.', 403);
+}
+if ((int)($_SERVER['CONTENT_LENGTH']??0)>12582912) reject('This save exceeds 12 MB. Reduce the image sizes.', 413);
+$input = json_decode(file_get_contents('php://input'),false,128);
+if (!is_object($input)) reject('The server did not receive a complete save.');
+$action = $input->action??'';
+$dir = $dev ? getenv('MYCAL_TEST_DIR') : dirname(__DIR__,3).'/.mycal-vault';
+if (!$dir || !is_dir($dir) || !is_writable($dir)) reject('Private storage needs to be configured on Bluehost.',503);
+$lock = fopen($dir.'/access.lock','c');
+if (!$lock || !flock($lock,LOCK_EX)) reject('Storage is busy. Retry shortly.',503);
+$account = $dir.'/owner.json';
+$owner = readJSON($account);
+$activation = $dir.'/activation.sha256';
+if (!$owner && !is_file($activation)) reject('Setup has not been provisioned.',503);
+ini_set('session.use_strict_mode','1');
+ini_set('session.use_only_cookies','1');
+ini_set('session.gc_maxlifetime','43200');
+session_save_path($dir);
+session_name($dev?'myCalTest':'__Secure-myCalOwner');
+session_set_cookie_params(['path'=>$dev?'/':'/myCal/', 'httponly'=>true,'secure'=>!$dev,'samesite'=>'Strict','lifetime'=>0]);
+session_cache_limiter('');
+// A public status check never creates a session file.
+$hasCookie = isset($_COOKIE[session_name()]);
+if ($hasCookie && !session_start()) reject('Please try signing in again.',503);
+$loggedIn = $owner && $hasCookie && ($_SESSION['until']??0)>time() &&
+    hash_equals($owner->epoch, $_SESSION['epoch']??'');
+if ($action==='status') reply(['setup'=>!$owner,'signedIn'=>$loggedIn]);
+if ($action==='logout') {
+    if ($hasCookie) {
+        $_SESSION=[];
+        session_destroy();
+        setcookie(session_name(),'', ['expires'=>1, 'path'=>$dev?'/':'/myCal/','httponly'=>true,'secure'=>!$dev,'samesite'=>'Strict']);
+    }
+    reply(['ok'=>true]);
+}
+if (in_array($action,['activate','login','password'],true)) {
+    if ($action==='password' && !$loggedIn) reject('Sign in to change your password.',401);
+    if ($action==='activate' && $owner) reject('Already set up. Sign in instead.',409);
+    $throttle = $dir.'/attempts.json';
+    $ip = hash('sha256', $_SERVER['REMOTE_ADDR']);
+    $attempts = array_values(array_filter(readJSON($throttle,[]),function($item){return $item->at>time()-600;}));
+    $mine = array_filter($attempts,function($item)use($ip){return $item->ip===$ip;});
+    if (count($mine)>=8 || count($attempts)>=60) reject('Too many attempts. Wait ten minutes and try again.',429);
+    $ok = $action==='activate'
+        ? is_string($input->code??null) && hash_equals(trim(file_get_contents($activation)),hash('sha256',trim($input->code)))
+        : validPassword($input->password??null,$owner);
+    if (!$ok) {
+        $attempts[] = ['ip'=>$ip, 'at'=>time()];
+        storeJSON($throttle,$attempts);
+        reject($action==='activate'?'Check the one-time setup code.':'Check the calendar password.',401);
+    }
+    if (!$hasCookie && !session_start()) reject('Please enable cookies to sign in.',503);
+    if ($action!=='login') {
+        $owner = (object)['hash'=>newPassword($input->newPassword??null),'epoch'=>bin2hex(random_bytes(24))];
+        storeJSON($account,$owner);
+        if ($action==='activate') @unlink($activation);
+    }
+    storeJSON($throttle,array_values(array_filter($attempts,function($item)use($ip){return $item->ip!==$ip;})));
+    signIn($owner);
+    reply(['ok'=>true]);
+}
+if (!$loggedIn) reject('Sign in to continue.',401);
+session_write_close();
+$index = $dir.'/months.json';
+$book = readJSON($index,(object)['months'=>(object)[],'changes'=>0,'prefs'=>(object)[],'prefRev'=>0,'requests'=>[]]);
+function record($key) {
+    global $dir;
+    $row = readJSON($dir.'/'.$key.'.json');
+    if (!$row) reject('A saved month could not be opened. Try again.',503);
+    return $row;
+}
+if ($action==='check') reply(['changes'=>$book->changes]);
+if ($action==='open') {
+    $summary = ['changes'=>$book->changes,'prefs'=>$book->prefs,'prefRev'=>$book->prefRev,'months'=>(object)[]];
+    foreach ($book->months as $key=>$versions) {
+        if (($input->known->$key??'')===$versions[0]) continue;
+        $summary['months']->$key = ['revision'=>$versions[0],'doc'=>record($versions[0])->snapshot];
+    }
+    reply($summary);
+}
+if ($action==='history' && monthKey($input->month??null)) {
+    $rows=[];
+    foreach ($book->months->{$input->month}??[] as $ref) $rows[]=record($ref);
+    reply(['rows'=>$rows]);
+}
+if ($action!=='save' || !is_string($input->id??null) || !preg_match('/^[a-f0-9-]{36}$/D',$input->id)) reject('Invalid save request.');
+foreach ($book->requests as $request) if ($request->id===$input->id) reply($request);
+if (!is_array($input->docs??null) || count($input->docs)>600) reject('Invalid month list.');
+$staged = [];
+foreach ($input->docs as $entry) {
+    $doc = $entry->doc??null;
+    $key = $doc->month??'';
+    if (!monthKey($key) || isset($staged[$key]) || !is_array($doc->events??null) || !is_object($doc->cells??null)
+        || !is_string($doc->docId??null) || !is_string($doc->title??null) || !is_object($doc->settings??null)
+        || !is_object($doc->attachments??null) || !is_string($doc->updatedAt??null)) reject('Invalid calendar month.');
+    if (($book->months->$key[0]??'')!==($entry->base??null))
+        reply(['error'=>'A newer version is saved on another device.','month'=>$key],409);
+    $staged[$key] = $doc;
+}
+if (isset($input->prefs)) {
+    if (($input->prefRev??null)!==$book->prefRev) reject('View preferences changed on another device.',409);
+    if (!is_object($input->prefs) || strlen(json_encode($input->prefs))>1024) reject('Invalid preferences.');
+    $book->prefs=$input->prefs;
+    $book->prefRev++;
+}
+$result = (object)['id'=>$input->id,'revisions'=>(object)[],'changes'=>++$book->changes,'prefRev'=>$book->prefRev];
+$prune=[];
+foreach ($staged as $key=>$doc) {
+    $ref=bin2hex(random_bytes(18));
+    storeJSON($dir.'/'.$ref.'.json',['snapshot'=>$doc,'reason'=>substr((string)($input->reason??'edit'),0,80),'updatedAt'=>$doc->updatedAt]);
+    $versions=$book->months->$key??[];
+    array_unshift($versions,$ref);
+    if (count($versions)>10) $prune[]=array_pop($versions);
+    $book->months->$key=$versions;
+    $result->revisions->$key=$ref;
+}
+// Expose a multi-month edit only after every month was successfully written.
+array_unshift($book->requests,$result);
+$book->requests=array_slice($book->requests,0,40);
+storeJSON($index,$book);
+foreach ($prune as $old) @unlink($dir.'/'.$old.'.json');
+reply($result);

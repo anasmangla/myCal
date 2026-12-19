@@ -59,7 +59,7 @@ export function bindPublication(state, api) {
   el('subscribeBtn').onclick = () => {
     panel(
       'Follow the public schedule',
-      `<p>2027 USA Jama’at events and 2026 Buffalo classes, plus no-class notices. The 2027 Tahir Academy dates are national. Personal changes, notes and images stay on this device.</p>
+      `<p>2027 USA Jama’at events and 2026 Buffalo classes, plus no-class notices. The 2027 Tahir Academy dates are national. The subscription excludes personal changes, notes and images.</p>
     <p>In your calendar app, choose Subscribe from URL and paste this address. Your app controls the refresh interval.</p>
     <input id="feedLink" aria-label="Subscription URL" readonly value="${esc(subscription)}"><div class="panelActions"><button id="copyFeed" class="primary">Copy URL</button><a href="${esc(subscription.replace(/^https?:/, 'webcal:'))}">Open calendar app ↗</a></div>`,
     );

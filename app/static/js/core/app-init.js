@@ -1,3 +1,5 @@
+import {hosted,startCloud} from '../storage/cloud.js';
+import {originalMonths} from '../storage/indexeddb.js';
 import {syncSports} from '../features/sports.js';
 import { setup, remember, checkpoint } from './planner.js';
 import { el, esc, close } from '../ui/planner.js';
@@ -569,10 +571,7 @@ function rerender() {
       api.dateMenu(date,x,y);
     },
     onEventContext: (it,x,y)=>api.eventMenu(it,x,y),
-    onMoveEvent: ({eventId,targetDate,anchorDate})=>{
-      const it=appState.rows[anchorDate]?.find(row=>row.sourceEventId===eventId);
-      if(it&&anchorDate!==targetDate)api.run('move',it,targetDate);
-    },
+    onMoveEvent: (it,date)=>api.drop(it,date),
     onMoveCellImage: async ({ fromDate, toDate, attachmentId }) => {
       await moveImageBetweenCells({ state: appState, fromDate, toDate, attachmentId });
       if (appState.editingCell === fromDate || appState.editingCell === toDate) pendingCellEditorFocus = true;
@@ -1206,7 +1205,7 @@ function seed(doc){
 async function loadOrCreateDoc(year,month) {
   const key=monthIso(year,month);
   const saved=(await currentMonths()).get(key);
-  const legacy=localStorage.getItem(LEGACY_STORAGE_KEY);
+  const legacy=hosted?null:localStorage.getItem(LEGACY_STORAGE_KEY);
   const doc=saved || (legacy && !getMeta().migrationDone ?
     migrateLegacyState({legacyRaw:legacy,month:key,docId:uuid(),title:browserTabTitle(year,month)}) : empty(key));
   if(seed(doc)||!saved)await persistDocument(doc,saved?'local schedule':'initial');
@@ -1228,7 +1227,7 @@ async function go(key){
     if(!Array.from(el('monthYearSelect').options).some(o=>o.value===key))el('monthYearSelect').add(new Option(browserTabTitle(year,month),key));
     saveActiveMonth(key);
     remember();applyThemeSettings();api.syncControls();rerender();
-  }catch(err){el('monthYearSelect').value=appState.doc.month;flash('Could not open month. Check device storage and retry.','danger');console.error(err)}
+  }catch(err){el('monthYearSelect').value=appState.doc.month;flash('Could not open month. Check your save status and retry.','danger');console.error(err)}
 }
 
 function snapshot(doc){
@@ -1274,6 +1273,22 @@ const api={
   edit(it,scope){
     if(it.isUsaJamaat||it.event.league)return openBuiltinOverrideEditor(api.original(it,scope));
     openEventModal({eventId:it.sourceEventId,occurrenceDate:it.occurrenceDate,scope});
+  },
+  copyDrop(it,target,scope){
+    const src=it.isUsaJamaat||it.event.league?api.original(it,scope):it.event;
+    const shift=getSpanDays(it.occurrenceDate,target)-1;
+    const whole=scope==='all';
+    const startDate=whole?shiftIsoDate(src.startDate,shift):target;
+    const endDate=whole?shiftIsoDate(src.endDate,shift):target;
+    const copy=normalizeEvent({...src,id:uuid(),startDate,endDate,
+      title:!whole && src.labels?.[it.dayNumber-1] || src.title,
+      notes:api.editNotes(src),timePending:it.when==='Time to be announced',
+      recurrenceType:whole?src.recurrenceType:'none',
+      recurrenceWeekdays:whole?(src.recurrenceWeekdays||[]).map(day=>String(((+day+shift)%7+7)%7)):[],
+      labels:whole?src.labels:{},updatedAt:new Date().toISOString()});
+    appState.doc.events.push(copy);
+    appState.actionDate=target;api.save('event-duplicate');
+    api.notice('Duplicated · '+copy.title+' · '+formatMonthDate(target));
   },
   reschedule(it,target,scope){
     const day=it.occurrenceDate;
@@ -1427,7 +1442,7 @@ function bindMainUI() {
   });
   document.getElementById('calendarTitleInput').addEventListener('blur', () => {
     const val = document.getElementById('calendarTitleInput').value.trim() || `${MONTH_NAMES[appState.view.month - 1]} ${appState.view.year}`;
-    localStorage.setItem(titleStorageKey(appState.view.year, appState.view.month), val);
+    if(!hosted)localStorage.setItem(titleStorageKey(appState.view.year, appState.view.month), val);
     appState.doc.title = val;
     schedulePersist(appState.doc, 'title', setLastSaved);
     document.getElementById('calendarTitleInput').classList.add('d-none');
@@ -1616,6 +1631,7 @@ function bindMainUI() {
 }
 
 export async function initStaticApp() {
+  if(hosted && !await startCloud(appState,api,originalMonths,flushed))return;
   fillSelects();
   const savedMonth = getActiveMonth();
   const defaults = firstVisibleMonth(new Date(today()+'T12:00:00Z'));

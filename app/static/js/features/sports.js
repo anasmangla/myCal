@@ -1,3 +1,4 @@
+import {readPreference,savePreference} from '../storage/cloud.js';
 import fallback from '../data/buffalo-games.js';
 const teams = {
   nhl: { name: 'Sabres', sport: 'hockey', link: 'https://www.nhl.com/sabres/schedule/' },
@@ -125,12 +126,12 @@ export function syncSports(state, api) {
   for (const [key, team] of Object.entries(teams)) {
     const toggle = document.getElementById(key + 'Toggle');
     if (!toggle.onchange) {
-      toggle.checked = localStorage.getItem('mycal.' + key) === 'on';
+      toggle.checked = readPreference(key,'off') === 'on';
       if (toggle.checked) enabled.add(key);
       toggle.onchange = () => {
         if (toggle.checked) enabled.add(key);
         else enabled.delete(key);
-        localStorage.setItem('mycal.' + key, toggle.checked ? 'on' : 'off');
+        savePreference(key,toggle.checked?'on':'off');
         api.draw();
       };
     }

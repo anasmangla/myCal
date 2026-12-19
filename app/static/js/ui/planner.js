@@ -1,3 +1,4 @@
+import {enableEventDrag} from './drag.js';
 import { isoDate } from '../utils/dates.js';
 import {
   longDate,
@@ -48,7 +49,7 @@ export function decorate(chip, it, bar = '') {
     chip.innerHTML += ' <span class="tba">· Time TBA</span>';
   if (it.kind === 'Personal') chip.style.backgroundColor = it.color;
 }
-export function paintBars(grid, rows, open, context) {
+export function paintBars(grid, rows, open, context, drop) {
   const body = el('calendarBody');
   grid.forEach((week, i) => {
     const lanes = Array(7).fill(0);
@@ -86,6 +87,7 @@ export function paintBars(grid, rows, open, context) {
             : 0;
           return same(Math.min(last, col + Math.max(offset, 0))) || item;
         };
+        enableEventDrag(btn,atPoint,drop);
         btn.onclick = (ev) => open(atPoint(ev));
         btn.oncontextmenu = (ev) => {
           ev.preventDefault();
@@ -163,7 +165,7 @@ export function inspector(it, api, state) {
     ${e.league ? `<a href="${e.link}" target="_blank" rel="noopener">Official team schedule ↗</a>` : ''}
     ${it.isUsaJamaat || maps.length ? `<a href="${contact}" target="_blank" rel="noopener">${remote ? 'Request access from the organizer' : 'Contact the organizer'} ↗</a>` : ''}
     ${notes ? '<small>Notes</small><div class="note">' + esc(notes) + '</div>' : ''}</div>
-    ${review ? `<div class="reviewForm"><h3>Follow-up on this device</h3><label>Reviewer<input id="owner" value="${esc(reminder.owner || '')}" placeholder="Unassigned"></label><label>Next check<input type="date" id="checkDate" value="${esc(reminder.date || '')}"></label><button id="saveReview">Save follow-up</button></div>` : ''}
+    ${review ? `<div class="reviewForm"><h3>Organizer follow-up</h3><label>Reviewer<input id="owner" value="${esc(reminder.owner || '')}" placeholder="Unassigned"></label><label>Next check<input type="date" id="checkDate" value="${esc(reminder.date || '')}"></label><button id="saveReview">Save follow-up</button></div>` : ''}
     <button class="quiet" id="showDay">All events on ${shortDate(day)} →</button>`,
   );
   el('showDay').onclick = () => dayInfo(state, day, api);
@@ -252,6 +254,7 @@ export function refreshViews(state, api) {
     section.querySelector('.daylink').onclick = () => dayInfo(state, date, api);
     section.querySelector('.addHere').onclick = () => api.add(date);
     section.querySelectorAll('.entry').forEach((btn, n) => {
+        enableEventDrag(btn,()=>rows[n],api.drop);
       btn.onclick = () => api.inspect(rows[n]);
       btn.oncontextmenu = (ev) => {
         ev.preventDefault();

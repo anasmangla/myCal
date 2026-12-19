@@ -1,3 +1,4 @@
+import {readPreference,savePreference} from '../storage/cloud.js';
 import { bindEditing } from '../ui/editing.js';
 import { appState as state } from './state.js';
 import { currentMonths } from '../storage/indexeddb.js';
@@ -76,11 +77,11 @@ export function checkpoint(doc, reason) {
 }
 
 export function setup(api) {
-  state.mode = matchMedia('(max-width: 800px)').matches ? 'agenda' : 'grid';
+  state.mode = 'grid';
   const filter = el('audienceFilter');
   for (const opt of el('audience').options)
     if (opt.value !== 'All') filter.add(new Option(opt.text, opt.value));
-  filter.value = localStorage.getItem('mycal.audience') || 'All';
+  filter.value = readPreference('audience','All') || 'All';
   state.filter = filter.value || 'All';
   api.inspect = (it) => inspector(it, api, state);
   api.day = (date) => dayInfo(state, date, api);
@@ -114,7 +115,7 @@ export function setup(api) {
     if (
       !(ev.ctrlKey || ev.metaKey) ||
       ev.target.closest('input,textarea,select,[contenteditable]') ||
-      el('plannerDialog').open ||
+      document.querySelector('dialog[open]') ||
       document.querySelector('.modal.show')
     )
       return;
@@ -130,7 +131,7 @@ export function setup(api) {
     api.draw();
   };
   el('saveFilter').onclick = () => {
-    localStorage.setItem('mycal.audience', state.filter);
+    savePreference('audience',state.filter);
     el('saveFilter').textContent = 'Saved ✓';
   };
   el('addBtn').onclick = () =>
