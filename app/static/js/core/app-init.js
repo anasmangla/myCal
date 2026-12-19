@@ -1,3 +1,4 @@
+import {rememberRemoval} from '../features/month14.js';
 import {fitBands} from '../ui/program-view.js';
 import {singleDay,sliceInfo} from '../features/program.js';
 import {nationalFields,inherited} from '../features/planning.js';
@@ -1062,7 +1063,7 @@ function deleteUserEvent(eventId, occurrenceDate = '', deleteMode='single') {
   appState.actionDate=targetOccurrenceDate;
 
   if (!isRecurring && !isMultiDay) {
-
+    rememberRemoval(appState.doc,event);
     appState.doc.events.splice(index, 1);
     schedulePersist(appState.doc, 'event-delete', setLastSaved);
     rerender();
@@ -1073,6 +1074,7 @@ function deleteUserEvent(eventId, occurrenceDate = '', deleteMode='single') {
 
 
   if (deleteMode === 'all') {
+    rememberRemoval(appState.doc,event);
     appState.doc.events.splice(index, 1);
     schedulePersist(appState.doc, 'event-delete-series', setLastSaved);
     rerender();
@@ -1084,6 +1086,7 @@ function deleteUserEvent(eventId, occurrenceDate = '', deleteMode='single') {
     return false;
   }
 
+  rememberRemoval(appState.doc,eventSegment(event,targetOccurrenceDate,targetOccurrenceDate,uuid()));
   schedulePersist(appState.doc, 'event-delete-occurrence', setLastSaved);
   rerender();
   return true;
@@ -1337,7 +1340,7 @@ const api={
     appState.actionDate=target;
     api.save('event-move');
   },
-  remove:(it,scope)=>deleteUserEvent(it.sourceEventId,it.occurrenceDate,scope),
+  segment14:eventSegment,remove:(it,scope)=>deleteUserEvent(it.sourceEventId,it.occurrenceDate,scope),
   hide(it,series){
     appState.actionDate=it.occurrenceDate;
     const target=it.isUsaJamaat?(series?'usaJamaatSeries':'usaJamaatOccurrences'):'personal';

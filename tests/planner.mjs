@@ -558,3 +558,153 @@ test('Buffalo matchups have two embedded logos and use the correct league', () =
   assert.ok(jets('nfl') !== jets('nhl'));
   assert.equal(teamMarks({ league: 'nfl', opponent: 'TBD' }).length, 1);
 });
+
+import {
+  importRows,
+  updatedFields,
+  scopeRule,
+  matchesRule,
+  conflictDate,
+  printOrder,
+  rememberRemoval,
+  configureRules,
+} from '../app/static/js/features/month14.js';
+import { delayDay, rotateWeeks } from '../app/static/js/features/timeline14.js';
+import { gameLabel } from '../app/static/js/features/team-marks.js';
+import { fillTone } from '../app/static/js/ui/swatch.js';
+test('Print order only affects its selected day and keeps time order in the agenda', () => {
+  const d = programMonth(),
+    day = '2027-03-13';
+  const a = { seriesKey: 'a' },
+    b = { seriesKey: 'b' },
+    list = [a, b];
+  d.settings.dayOrder = { [day]: ['b', 'a'] };
+  assert.deepEqual(printOrder(d, day, list), [b, a]);
+  assert.deepEqual(printOrder(d, '2027-03-14', list), [a, b]);
+  assert.deepEqual(list, [a, b]);
+});
+test('Revised organizer list resolves stable IDs and only updates selected fields', () => {
+  const d = programMonth(),
+    e = d.events[0];
+  Object.assign(e.info, { list14: 'Test', importKey: 'Test / A' });
+  e.visibility = 'private';
+  const row = 'A\t2027-03-14\t15:30\tNew name\tBuilding';
+  const plan = importRows(row, d, 'Test');
+  assert.ok(plan.rows[0].exact);
+  const next = updatedFields(e, plan.rows[0], ['day', 'title']);
+  assert.equal(next.startDate, '2027-03-14');
+  assert.equal(next.endDate, '2027-03-17');
+  assert.equal(next.visibility, 'private');
+  assert.equal(next.location, 'Main hall');
+  assert.equal(next.title, 'New name');
+  assert.deepEqual(next.info, e.info);
+  assert.equal(importRows(row.replace('A\t', 'B\t'), d, 'Test').missing.length, 1);
+  assert.throws(() => importRows(row + '\n' + row, d, 'Test'));
+  assert.throws(() => importRows(row.replace('15:30', '26:10'), d, 'Test'));
+});
+test('Exclusions honor calendar years, exceptions and frozen months', () => {
+  const doc = programMonth(),
+    e = doc.events[0];
+  e.info.importKey = 'Test / A';
+  const r = scopeRule('Test / A', 'A', e.startDate, 'year', '', ['2027-03-14']);
+  assert.ok(!matchesRule(r, r.key, '2028-01-01'));
+  assert.ok(!matchesRule(r, 'B', '2027-04-03'));
+  configureRules([r]);
+  try {
+    assert.ok(!makeSchedule(doc)[e.startDate]?.length);
+    assert.equal(makeSchedule(doc)['2027-03-14'].length, 1);
+    doc.settings.approved = true;
+    doc.settings.frozenRules = [];
+    assert.equal(makeSchedule(doc)[e.startDate].length, 1);
+  } finally {
+    configureRules([]);
+  }
+});
+test('Eligible date skips blocked weekdays and weekends', () => {
+  assert.equal(
+    conflictDate('2027-01-01', new Map([['2027-01-01', 'Holiday']]), new Map([['2027-01-04', 'Break']])).next,
+    '2027-01-05',
+  );
+});
+test('Restoring an event uses an independent copy with all session details', () => {
+  const d = programMonth();
+  rememberRemoval(d, d.events[0]);
+  d.events[0].info.program.days[0].activity = 'Changed';
+  assert.equal(d.settings.removed14[0].event.info.program.days[0].activity, 'Arrivals');
+});
+test('Timeline respects pinned starts, exact time, parallel tracks and overlap review', () => {
+  const d = {
+    start: '10:00',
+    end: '11:15',
+    track: 'A',
+    more: [
+      { start: '10:00', end: '11:00', track: 'B' },
+      { start: '11:30', end: '12:00' },
+      { start: '12:25', end: '13:00', fixed: true },
+      { start: '14:00' },
+    ],
+  };
+  const r = delayDay(d, {}, 0, '10:12', true);
+  assert.equal(r.gap, 13);
+  assert.equal(r.changes.length, 2);
+  assert.equal(r.updated.more[1].start, '11:42');
+  assert.equal(r.updated.more[0].start, '10:00');
+  assert.equal(r.updated.more[3].start, '14:00');
+  assert.deepEqual(r.warnings, []);
+  assert.ok(delayDay(d, {}, 0, '10:30', true).warnings.length);
+  assert.throws(() => delayDay(d, {}, 3, '11:30', true));
+  assert.equal(d.start, '10:00');
+});
+test('A full week off can pause or advance alternating weeks', () => {
+  const days = {};
+  for (let i = 7; i < 14; i++) days[i] = { gap: true };
+  const run = (pause) => rotateWeeks(days, 21, { activity: 'A' }, { activity: 'B' }, pause, [1], 1).next;
+  assert.equal(run(true)[14].activity, 'B');
+  assert.equal(run(false)[14].activity, 'A');
+  assert.ok(run(false)[7].gap);
+  assert.ok(!run(true)[1]);
+});
+test('Program tracks include shared sessions once and exclude private ones in itineraries', () => {
+  const d = programMonth();
+  d.community = true;
+  d.events[0].info.program.days[0] = {
+    track: 'A',
+    audience: 'Atfal',
+    activity: 'Robotics',
+    more: [
+      { track: 'N', audience: 'Nasirat', activity: 'Writing' },
+      { activity: 'Meal', audience: 'All' },
+      { activity: 'Staff', private: true, audience: 'All' },
+    ],
+  };
+  const pick = (who) => makeSchedule(d, who)['2027-03-13'][0].sessions.map((s) => s.activity);
+  assert.deepEqual(pick('Atfal'), ['A · Robotics', 'Meal']);
+  assert.deepEqual(pick('Nasirat'), ['N · Writing', 'Meal']);
+  assert.deepEqual(pick('All'), ['A · Robotics', 'N · Writing', 'Meal']);
+});
+test('Color treatments preserve hue and use contrasting text on outlines', () => {
+  const p = { color: '#006858', pattern: 'chevrons' };
+  assert.deepEqual(fillTone(p), [0, 104, 88]);
+  assert.deepEqual(fillTone({ ...p, treatment: 'outline' }), [255, 255, 255]);
+  assert.ok(fillTone({ ...p, treatment: 'tint' })[1] > 220);
+  assert.equal(contrast({ ...p, treatment: 'outline' }).ink, '#102039');
+});
+test('Compact matchups use league-specific opponent abbreviations', () => {
+  const label = (league) =>
+    gameLabel({ gameLook: 'compact', event: { league, opponent: 'Jets', title: 'Buffalo at Jets' } });
+  assert.equal(label('nfl'), 'BUF @ NYJ');
+  assert.equal(label('nhl'), 'BUF @ WPG');
+});
+test('Mixed deliveries track weekly images independently of monthly PNG', () => {
+  const f = {
+    copies: ['weeks', 'pdf'].map((format) => ({
+      filter: 'Atfal',
+      weeklyOnly: format === 'weeks',
+      settings: { format },
+    })),
+  };
+  assert.deepEqual(
+    parts(f).map((x) => x.key),
+    ['Atfal|weeks', 'Atfal|pdf'],
+  );
+});

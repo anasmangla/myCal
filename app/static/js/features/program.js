@@ -8,7 +8,7 @@ export const themes = [
   ['berry', 'Berry', '#9a3156', '#fcecf1', 'stripes'],
   ['slate', 'Slate', '#354557', '#eef1f6', 'solid'],
 ];
-export const patterns = ['solid', 'stripes', 'dots', 'double'];
+export const patterns = ['solid', 'stripes', 'dots', 'double','chevrons','waves','crosshatch'];
 export const layouts = ['banner', 'daily', 'key', 'highlights'];
 export const isRange = (e) => !!(e?.startDate && e.endDate > e.startDate && e.recurrenceType !== 'weekly');
 export const offsetOf = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
@@ -55,10 +55,11 @@ export function sessionFor(e, offset, community = false) {
   const day = hidden ? {} : r;
   const startTime = day.start || e.startTime || '',
     endTime = day.end || (!day.start ? e.endTime : '') || '';
-  const activity = hidden ? '' : String(day.activity || e.labels?.[offset] || '').trim();
+  const track=day.track||'';
+  const activity = hidden ? '' : [track,String(day.activity || e.labels?.[offset] || '').trim()].filter(Boolean).join(' · ');
   const location = day.venue || e.location || '';
   return {
-    activity,
+    activity,track,
     startTime,
     endTime,
     location,
@@ -75,7 +76,7 @@ export function singleDay(e, date) {
     { program, ...info } = e.info || {};
   const detail = program?.days?.[offsetOf(e.startDate, date)];
   if (!detail) return { ...e, info };
-  if (detail.more?.length || detail.overnight || detail.audience || detail.sessionCancelled)
+  if (detail.more?.length || detail.gap || detail.track || detail.fixed || detail.overnight || detail.audience || detail.sessionCancelled)
     return {
       ...e,
       info: { ...info, program: { ...program, layout: 'daily', single: true, days: { 0: detail } } },
@@ -228,6 +229,7 @@ export function arrange(rows, doc, filter) {
     const id = it.seriesKey,
       info = it.event.info || {},
       pr = info.program;
+    if(it.event.league)it.gameLook=doc.gameLook||prefs.gameLook||'full';
     const rule = prefs.styleRules?.[typeOf(it)];
     it.paint = info.paint || (!(pr?.styled ?? !!pr?.theme) && !it.event.color && rule) || null;
     if (it.paint?.link && prefs.linkedStyles?.[it.paint.link])

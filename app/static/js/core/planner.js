@@ -1,3 +1,6 @@
+import {bindItineraries} from '../ui/itinerary14.js';
+import {bindMonthly} from '../ui/month14.js';
+import {bindWorkspace} from '../ui/workspace14.js';
 import {bindWorkbench} from '../ui/workbench.js';
 import {bindPrograms} from '../ui/program-editor.js';
 import {bindDesk} from '../ui/desk.js';
@@ -97,12 +100,12 @@ export function setup(api) {
   api.day = (date) => dayInfo(state, date, api);
   api.refresh = () => {
     refreshViews(state, api);
-    api.syncEditButtons();api.studioRefresh?.();
+    api.syncEditButtons();api.studioRefresh?.();api.refresh14?.();
   };
   api.notice = notify;
   bindEditing(state, api);
   bindRecovery(state, api);
-  bindPublication(state, api);bindStudio(state,api);bindDesk(state,api);bindPrograms(state,api);bindWorkbench(state,api);record=api.track13;
+  bindPublication(state, api);bindStudio(state,api);bindDesk(state,api);bindPrograms(state,api);bindWorkbench(state,api);record=api.track13;bindItineraries(state,api);bindMonthly(state,api);bindWorkspace(state,api);
   el('closeSide').onclick = () => el('sidePanel').classList.add('d-none');
   el('dismissUndo').onclick = () => (el('undoBanner').hidden = true);
   const step = (redo) => {

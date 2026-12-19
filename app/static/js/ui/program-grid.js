@@ -1,3 +1,4 @@
+import { timelineTools } from './timeline14.js';
 import { el, esc } from './planner.js';
 import { shift, shortDate, makeSchedule } from '../features/schedule.js';
 import {
@@ -44,9 +45,9 @@ export function openSessions(e, days, apply) {
     undo = [],
     queued;
   d.innerHTML = `<header><div><h2>${esc(e.title || 'Program')} · All sessions</h2><small>${esc(first)} – ${esc(e.endDate)} · Buffalo time · Blank fields follow the program. Drag a grip to another date.</small></div><button id="cancel13">Cancel</button></header>
- <div class="matrixBar"><button id="paste13">Paste rows</button><button id="repeat13">Repeat hours</button><button id="undo13">Undo table change</button><span id="default13"></span></div>
+ <div class="matrixBar"><button id="timeline14">Timeline</button><button id="rotate14">Weeks A / B</button><button id="paste13">Paste rows</button><button id="repeat13">Repeat hours</button><button id="undo13">Undo table change</button><span id="default13"></span></div>
  <section id="tools13" hidden></section><div id="warn13" role="alert"></div>
- <div class="tableScroll"><table><thead><tr><th>Date</th><th>Start</th><th>End</th><th>Next day</th><th>Activity</th><th>Venue</th><th>Audience</th><th>Private</th><th>Cancel</th><th>Highlight</th><th></th></tr></thead><tbody></tbody></table></div>
+ <div class="tableScroll"><table><thead><tr><th>Date</th><th>Start</th><th>End</th><th>Next day</th><th>Activity</th><th>Venue</th><th>Audience</th><th>Track</th><th>Fixed</th><th>Private</th><th>Cancel</th><th>Highlight</th><th></th></tr></thead><tbody></tbody></table></div>
  <footer><small>Use Tab to advance. Apply, then save the event to publish your edits to the calendar.</small><button class="primary" id="use13">Apply sessions</button></footer>`;
   document.body.append(d);
   const focus = (ev) => {
@@ -88,6 +89,7 @@ export function openSessions(e, days, apply) {
     hide();
     draw();
   };
+  timelineTools(q, show, () => rows, e, date, n, commit);
   const time = (k, x) => `<input type="time" data-field="${k}" aria-label="${k}" value="${esc(x[k])}">`;
   function draw() {
     const y = q('.tableScroll').scrollTop;
@@ -95,7 +97,7 @@ export function openSessions(e, days, apply) {
     body.innerHTML = Array.from({ length: n }, (_, i) => {
       const day = rows[i] || {};
       if (day.gap)
-        return `<tr data-i="${i}" class="dateBreak"><td>${shortDate(date(i))}</td><td colspan="9">Planned break</td><td><button data-action="restore">Resume</button></td></tr>`;
+        return `<tr data-i="${i}" class="dateBreak"><td>${shortDate(date(i))}</td><td colspan="11">Planned break</td><td><button data-action="restore">Resume</button></td></tr>`;
       return splitRows(day)
         .map((x, j) => {
           const text = (k, base) =>
@@ -108,7 +110,7 @@ export function openSessions(e, days, apply) {
           return `<tr data-i="${i}" data-j="${j}" class="${day.cancelled ? 'dayCancelled' : ''}"><td><span class="grab13" title="Drag session" draggable="true">⠿</span> ${shortDate(date(i))}${day.cancelled ? '<small>Day cancelled</small>' : ''}</td>
  <td>${time('start', x)}${linked('start')}</td><td>${time('end', x)}${linked('end')}</td>${check('overnight')}
  <td>${text('activity', 'Program title')}</td><td>${text('venue', e.location)}${linked('venue')}</td>
- <td><select aria-label="Session audience" data-field="audience">${sel(x.audience)}</select></td>${check('private')}${check('cancelled')}${check('special')}
+ <td><select aria-label="Session audience" data-field="audience">${sel(x.audience)}</select></td><td>${text('track', 'Shared')}</td>${check('fixed')}${check('private')}${check('cancelled')}${check('special')}
  <td><button data-action="add" aria-label="Add session">+</button><button data-action="remove" aria-label="Remove session">−</button></td></tr>`;
         })
         .join('');
@@ -118,6 +120,18 @@ export function openSessions(e, days, apply) {
     q('.tableScroll').scrollTop = y;
     q('#undo13').disabled = !undo.length;
   }
+  const clearScope = () =>
+    document.querySelectorAll('.scopeDate14').forEach((n) => n.classList.remove('scopeDate14'));
+  body.onmouseover = (ev) => {
+    const row = ev.target.closest('tr');
+    if (!row) return;
+    clearScope();
+    document
+      .querySelector('#calendarBody [data-date="' + date(+row.dataset.i) + '"]')
+      ?.classList.add('scopeDate14');
+  };
+  body.onmouseleave = clearScope;
+  d.addEventListener('close', clearScope);
   body.onfocusin = (ev) => {
     if (ev.target.dataset.field) ev.target.dataset.before = ev.target.value;
   };

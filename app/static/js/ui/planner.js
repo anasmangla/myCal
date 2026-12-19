@@ -1,4 +1,4 @@
-import {matchup} from '../features/team-marks.js';
+import {gameLabel,matchup} from '../features/team-marks.js';
 import {swatch} from './swatch.js';
 import {drawBands} from './program-view.js';
 import {enableEventDrag} from './drag.js';
@@ -61,8 +61,8 @@ export function decorate(chip, it, bar = '') {
   if(it.cancelled)chip.classList.add('cancelled');
   if(it.event.league){
    const time=esc(it.when);
-   const label=[it.marker,it.short||it.event.title].filter(Boolean).join(' ');
-   chip.innerHTML=warnings(it)+matchup(it.event)+'<span class="matchTime">'+time+'</span><br>'+esc(label)+(it.urdu?'<span lang="ur" dir="rtl" class="urdu">'+esc(it.urdu)+'</span>':'');
+   chip.classList.add('game-'+(it.gameLook||'full'));const label=[it.marker,gameLabel(it)].filter(Boolean).join(' ');
+   chip.innerHTML=warnings(it)+(it.gameLook==='quiet'?'':matchup(it.event))+'<span class="matchTime">'+time+'</span>'+(it.gameLook==='full'?'<br>':' · ')+esc(label)+(it.urdu?'<span lang="ur" dir="rtl" class="urdu">'+esc(it.urdu)+'</span>':'');
   }
   if (it.event.league) chip.title = it.event.category + ' · ' + it.when + ' · ' + it.location;
   if (!bar && it.when === 'Time to be announced' && it.event.startDate === it.event.endDate)

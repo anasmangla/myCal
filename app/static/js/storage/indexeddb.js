@@ -163,7 +163,7 @@ export function projections(doc, latest) {
     // The original Buffalo break is a pair of intentionally clipped local records.
     const oldMonths = old && old.startDate.slice(0, 7) !== old.endDate.slice(0, 7) ? monthsOf(old) : [];
     const newMonths =
-      next && (oldMonths.length || next.startDate.slice(0, 7) !== next.endDate.slice(0, 7))
+      next && (oldMonths.length || next.info?.split14 || next.startDate.slice(0, 7) !== next.endDate.slice(0, 7))
         ? monthsOf(next)
         : [];
     for (const key of new Set([...oldMonths, ...newMonths])) {

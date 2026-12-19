@@ -1,7 +1,7 @@
 import { currentMonths } from '../storage/indexeddb.js';
 import { prior, canvasOf, windowFor } from './output-tools.js';
 import { el, esc, close } from './planner.js';
-import { addresses, makeSchedule, shortDate } from '../features/schedule.js';
+import { addresses, makeSchedule, shortDate, labelFor } from '../features/schedule.js';
 import { ordered, changesSince, describe } from '../features/planning.js';
 import { expandDay } from '../features/program.js';
 import { mapUrl } from './print-geometry.js';
@@ -33,13 +33,15 @@ export function chooseBreak(it, opts, change) {
   d.querySelectorAll('[data-after]').forEach((b) => (b.onclick = () => use(+b.dataset.after)));
   el('clearBreak').onclick = () => use(0);
 }
-export async function weeklyFiles(c, api, opts, name) {
+export async function weeklyFiles(c, api, opts, name, review = false) {
   const all = Object.keys(c.result.rects),
     out = [];
   for (let i = 0; i < all.length; i += 7) {
     const weekDays = all.slice(i, i + 7),
       dates = weekDays.filter((s) => s.startsWith(c.copy.month));
     if (!dates.length) continue;
+    const skipped = opts.omitWeeks14?.[c.filter]?.includes(dates[0]);
+    if (!review && skipped) continue;
     const weekLabel = shortDate(dates[0]) + ' – ' + shortDate(dates.at(-1)),
       doc = { ...c.copy, weekDays };
     const opt = { ...opts, weekDays, weekLabel, heights: [], corner: false, approvedMaps: {} };
@@ -47,13 +49,37 @@ export async function weeklyFiles(c, api, opts, name) {
     if (shot.clipped.length)
       shot = await captureSheet(api.snapshot(doc, c.filter), 3, opts.gray, { ...opt, weekHeight: 816 });
     const issues = verify(doc, c.filter, shot);
-    if (issues.length) throw Error(weekLabel + ' · ' + issues.join(' / '));
-    if (shot.clipped.length) throw Error('Check fit on ' + shot.clipped.map(shortDate).join(', '));
+    if (review) {
+      if (shot.clipped.length) issues.push('Check fit on ' + shot.clipped.map(shortDate).join(', '));
+      if (
+        !shot.inventory.singles.length &&
+        !shot.inventory.bands.length &&
+        !dates.some((k) => doc.cells[k]?.plainText || doc.cells[k]?.attachments?.length)
+      )
+        issues.push('No events or notes');
+      const words = shot.targets
+        .map((r) => r.fullText)
+        .join(' ')
+        .toLowerCase()
+        .replace(/\s/g, '');
+      for (const x of ordered(makeSchedule(doc, c.filter))) {
+        if (x.event.league || x.program?.continuation || x.event.labels?.[x.dayNumber - 1]) continue;
+        if (!words.includes((x.short || labelFor(x.event)).toLowerCase().replace(/\s/g, '')))
+          issues.push('Check title · ' + x.event.title);
+      }
+    }
+    if (!review && issues.length) throw Error(weekLabel + ' · ' + issues.join(' / '));
+    if (!review && shot.clipped.length) throw Error('Check fit on ' + shot.clipped.map(shortDate).join(', '));
     out.push({
+      dates,
+      weekLabel,
+      issues: [...new Set(issues)],
+      skipped,
       name: name + '-week-' + String(i / 7 + 1).padStart(2, '0') + '-' + dates[0] + '.png',
       blob: (await scaled(shot, opts.cap)).blob,
     });
   }
+  if (!review && !out.length) throw Error('Include at least one weekly image.');
   return out;
 }
 function locations(p, opts, change) {

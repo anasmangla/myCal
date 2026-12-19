@@ -5,7 +5,7 @@ import { makeSchedule, shortDate } from '../features/schedule.js';
 export function placeKey(sheet, options) {
   const key = sheet.querySelector('.programKey'),
     grid = sheet.querySelector('.month-grid');
-  if (!options.corner || !key) return;
+  if (!options.corner || !key||key.querySelector('.footnote14')) return;
   const cells = [...grid.querySelectorAll('.day-cell')];
   const runs = [];
   let block;

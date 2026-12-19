@@ -2,7 +2,7 @@ export const labels = { png: 'PNG', pdf: 'PDF', tagged: 'Tagged PDF', weeks: 'We
 export function parts(f) {
   return f.copies.flatMap((c) => {
     const format = c.settings?.format || 'pair';
-    return (format === 'pair' ? ['png', 'pdf'] : format === 'weeks' ? ['png', 'weeks'] : [format]).map(
+    return (format === 'pair' ? ['png', 'pdf'] : format === 'weeks' ? c.weeklyOnly?['weeks']:['png', 'weeks'] : [format]).map(
       (kind) => ({ kind, key: c.filter + '|' + kind, copy: c }),
     );
   });

@@ -69,7 +69,7 @@ export function corrections(state, api) {
           if (state.doc !== draft) return;
           const next = structuredClone(draft);
           delete next.workingOn;
-          next.settings.approved = true;
+          next.settings.frozenRules=api.rules14();next.settings.approved = true;
           state.doc = next;
           api.save('promote-correction');
           api.resetHistory();

@@ -1,5 +1,14 @@
 # myCal
 
+## Prepare the next month on desktop
+
+* Select a date number to pin Day. Reorder the daily events with arrows or a grip. Rows links the table to the calendar. Resume reopens the last saved review for that month.
+* Planning tools → Revised organizer list accepts tab-separated ID, YYYY-MM-DD, start, title and venue. Keep the source name and row IDs stable. Choose Add or Update and review fields before applying. Exclusions and Deleted events are also in Planning tools.
+* Right-click an event to copy selected details, keep private alternative dates, split a program or export an audience itinerary. In All sessions, choose Timeline or Weeks A / B. Set the audience on each parallel track and choose Everyone on shared sessions.
+* Styles includes solid, tint and outline versions, small and wide samples, individual resets and a preview of similar colors. Game prominence can be set on the draft or overridden on a proof.
+* Export → Monthly delivery & review compares Letter and A4, moves details into numbered notes, checks printed words and previews the weekly images. The word check looks for expected public fields and visible ink at each word position. Confirm flagged items visually.
+* Save a delivery checklist by audience and format. Build & compare checks the last marked file for each selection. Review the previews before downloading the ZIP. After distribution, use Files to record only the copies actually sent.
+
 ## Desktop editing and distribution
 
 * Use Ctrl-click for selection tools and right-click for Select similar. F4 repeats a field after a preview. Edits restores a field. Two months supports drag, review, move and duplicate.

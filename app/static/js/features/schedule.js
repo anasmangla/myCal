@@ -1,3 +1,4 @@
+import {excluded} from './month14.js';
 import {offsetOf,isRange,planDay,arrange} from './program.js';
 import { gamesFor } from './sports.js';
 import { visibleEventMap, mergeOccurrenceMaps } from './events.js';
@@ -116,6 +117,7 @@ export function makeSchedule(doc, audience = 'All') {
     map[day] = items.filter((it) => {
       const e = it.isUsaJamaat ? usaJamaatSeriesLookup.get(it.seriesKey) : sources.get(it.sourceEventId);
       if (!e || hidden.has(it.occurrenceKey) || hidden.has(it.seriesKey)) return false;
+      if(excluded(doc,it.seriesKey,day)||excluded(doc,e.info?.importKey,day))return false;
       const extra=(it.isUsaJamaat||e.league)?doc.settings.presentation?.[it.seriesKey]:null;
       it.event = extra?{...e,info:extra}:e;
       it.urdu=doc.showUrdu?it.event.info?.urdu:'';
@@ -144,6 +146,9 @@ export function makeSchedule(doc, audience = 'All') {
   }
   if(doc.weekDays)for(const d of Object.keys(map))if(!doc.weekDays.includes(d))delete map[d];
   arrange(map,doc,audience);
+  for(const [d,items] of Object.entries(map)){
+  const order=doc.settings.dayOrder?.[d];if(order)for(const it of items){const rank=order.indexOf(it.seriesKey);if(rank>=0)it.rank=rank-10000}
+  }
   return map;
 }
 

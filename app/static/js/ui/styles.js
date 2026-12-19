@@ -1,9 +1,12 @@
+import { captureSheet } from './community.js';
+import { canvasOf } from './output-tools.js';
+import { gameLabel, matchup } from '../features/team-marks.js';
 import { paletteDesk, saveFavorite } from './palettes.js';
 import { el, esc, panel, close } from './planner.js';
 import { series, ordered } from '../features/planning.js';
 import { themes, patterns, typeOf, programFor } from '../features/program.js';
 import { shortDate, shift } from '../features/schedule.js';
-import { swatch, styleOf, preset, rgb } from './swatch.js';
+import { swatch, styleOf, preset, rgb, fillTone } from './swatch.js';
 const types = {
   local: 'Local events',
   national: 'USA Jamaat',
@@ -90,7 +93,8 @@ function bands(state, api) {
   };
 }
 function simulate(color, mode) {
-  const [r, g, b] = rgb(color);
+  const [r, g, b] = typeof color === 'string' ? rgb(color) : color;
+  if (mode === 'Tritanopia') return [0.95 * r + 0.05 * g, 0.433 * g + 0.567 * b, 0.475 * g + 0.525 * b];
   if (mode === 'Gray') return Array(3).fill(0.299 * r + 0.587 * g + 0.114 * b);
   if (mode === 'Protanopia') return [0.57 * r + 0.43 * g, 0.56 * r + 0.44 * g, 0.24 * g + 0.76 * b];
   if (mode === 'Deuteranopia') return [0.625 * r + 0.375 * g, 0.7 * r + 0.3 * g, 0.3 * g + 0.7 * b];
@@ -100,14 +104,43 @@ function collisions(state, api) {
   panel(
     'Check overlapping styles',
     '<p>Approximate color previews for neighboring or overlapping programs. Different patterns provide another way to distinguish them.</p><select id="simulate">' +
-      ['Gray', 'Protanopia', 'Deuteranopia', 'Original'].map((k) => opt(k)).join('') +
-      '</select><div id="similar"></div>',
+      ['Gray', 'Protanopia', 'Deuteranopia', 'Tritanopia', 'Original'].map((k) => opt(k)).join('') +
+      '</select> <small>Red–green · Protanopia or Deuteranopia / Blue–yellow · Tritanopia</small><div id="vision14">Preparing month…</div><div id="similar"></div>',
+    true,
   );
+  const view = el('vision14');
+  let image;
+  captureSheet(api.snapshot(api.publicCopy(state.doc, false, false), state.filter), 1)
+    .then((r) => canvasOf(r.blob))
+    .then((c) => {
+      if (view.isConnected) {
+        image = c;
+        draw();
+      }
+    })
+    .catch((err) => (view.textContent = err.message));
   const draw = () => {
     const root = el('similar'),
       mode = el('simulate').value,
       seen = new Set();
     root.replaceChildren();
+    if (image) {
+      const c = document.createElement('canvas');
+      c.width = image.width;
+      c.height = image.height;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(image, 0, 0);
+      const pixels = ctx.getImageData(0, 0, c.width, c.height),
+        a = pixels.data;
+      for (let i = 0; i < a.length; i += 4) {
+        const [r, g, b] = simulate([a[i], a[i + 1], a[i + 2]], mode);
+        a[i] = r;
+        a[i + 1] = g;
+        a[i + 2] = b;
+      }
+      ctx.putImageData(pixels, 0, 0);
+      view.replaceChildren(c);
+    }
     for (const [day, items] of Object.entries(state.rows))
       for (const a of items)
         for (const b of [...items, ...(state.rows[shift(day, 1)] || [])]) {
@@ -117,8 +150,8 @@ function collisions(state, api) {
           seen.add(pair);
           const pa = styleOf(a),
             pb = styleOf(b),
-            u = simulate(pa.color, mode),
-            v = simulate(pb.color, mode);
+            u = simulate(fillTone(pa), mode),
+            v = simulate(fillTone(pb), mode);
           if (Math.hypot(...u.map((val, i) => val - v[i])) > 64 || pa.pattern !== pb.pattern) continue;
           const row = document.createElement('section'),
             proposed = {
@@ -133,6 +166,7 @@ function collisions(state, api) {
             n.textContent = (i ? b : a).event.title;
             swatch(n, {
               ...p,
+              treatment: 'solid',
               color: '#' + (i ? v : u).map((x) => Math.round(x).toString(16).padStart(2, '0')).join(''),
             });
           });
@@ -202,12 +236,14 @@ export function bindStyles(state, api, selected) {
     const dialog = panel(
       'Colors & patterns',
       `<div class="panelActions"><button id="pack13">Color sets & venue symbols</button><button id="orderBands">Banner order & headings</button><button id="styleCheck">Check similar styles</button></div>
- <div class="stylePreview" id="styleSample"></div>
+ <div class="sample14"><div class="stylePreview" id="small14"></div><div class="stylePreview" id="styleSample"></div></div><small id="edge14"></small>
+ <details><summary>Style sources & individual resets</summary><div id="sources14"></div></details>
+ <details><summary>Games on the calendar</summary><div id="gameSamples14"></div></details>
  <div class="styleSwatches">${choices.map((p) => `<button>${esc(p.name)}</button>`).join('')}</div>
  <section class="paintFields">
  <label>Legend label<input id="styleName" maxlength="28"></label><label>Color<input id="styleColor" type="color"></label>
  <label>Pattern<select id="stylePattern">${patterns.map((k) => opt(k)).join('')}</select></label>
- <label>Placement<select id="stylePlace">${opt('whole', 'Entire bar') + opt('top', 'Top stripe') + opt('left', 'Left tab')}</select></label>
+ <label>Treatment<select id="styleTreatment">${opt('solid', 'Solid') + opt('tint', 'Tint') + opt('outline', 'Outline')}</select></label><label>Placement<select id="stylePlace">${opt('whole', 'Entire bar') + opt('top', 'Top stripe') + opt('left', 'Left tab')}</select></label>
  <label>Size<input id="styleSize" type="range" min="5" max="24"></label><label>Intensity<input id="styleStrength" type="range" min="6" max="55"></label><label title="Patterned edge width, zero uses Placement">Clear text · edge width<input id="styleClearance" type="range" min="0" max="28" value="0"></label></section>
  <div class="dualHead"><output id="styleContrast"></output><label><input id="linkStyle13" type="checkbox"> Link to named favorite</label></div>
  <div class="panelActions"><button id="keepStyle">☆ Save favorite</button><button id="paintOnce" title="Double-click to paint repeatedly"><i class="bi bi-brush"></i> Paintbrush</button></div>
@@ -217,7 +253,42 @@ export function bindStyles(state, api, selected) {
      '',
    )}</select></label><p id="styleCount"></p><div class="panelActions"><button id="resetStyle">Clear override</button><button id="saveStyle" class="primary">Apply style</button></div>`,
     );
-    const props = ['Name', 'Color', 'Pattern', 'Place', 'Size', 'Strength', 'Clearance'];
+    const game =
+      Object.values(state.rows).find((list) => list.some((x) => x.event.league) && list.length > 1) ||
+      Object.values(state.rows).find((list) => list.some((x) => x.event.league));
+    const example = game?.find((x) => x.event.league) || {
+      event: { league: 'nhl', title: 'Sabres vs. Bruins', opponent: 'Bruins' },
+      when: '7 PM EST',
+    };
+    const shared = game?.find((x) => !x.event.league)?.event.title || 'Jama’at gathering';
+    for (const [look, name] of [
+      ['full', 'Full'],
+      ['compact', 'Compact'],
+      ['quiet', 'Quiet'],
+    ]) {
+      const b = document.createElement('button');
+      b.className = 'game-' + look;
+      b.innerHTML =
+        '<b>' +
+        name +
+        ((prefs.gameLook || 'full') === look ? ' ✓' : '') +
+        '</b><small>' +
+        esc(shared) +
+        '</small>' +
+        (look === 'quiet' ? '' : matchup(example.event)) +
+        esc(example.when) +
+        (look === 'full' ? '<br>' : ' · ') +
+        esc(gameLabel({ ...example, gameLook: look }));
+      b.onclick = () => {
+        if (api.editable()) {
+          prefs.gameLook = look;
+          close();
+          api.save('game-detail');
+        }
+      };
+      el('gameSamples14').append(b);
+    }
+    const props = ['Name', 'Treatment', 'Color', 'Pattern', 'Place', 'Size', 'Strength', 'Clearance'];
     el('pack13').onclick = () => paletteDesk(state, api);
     const read = () => {
       const p = Object.fromEntries(props.map((k) => [k.toLowerCase(), el('style' + k).value]));
@@ -238,7 +309,59 @@ export function bindStyles(state, api, selected) {
               );
       const n = el('styleSample');
       n.textContent = (targets[0] || it || list[0])?.event.title || 'Weekend retreat';
-      const ratio = swatch(n, read());
+      const current = read(),
+        ratio = swatch(n, current),
+        small = el('small14');
+      small.textContent = 'One day';
+      swatch(small, current);
+      const narrow =
+        +current.clearance || (current.place === 'top' ? 5 : current.place === 'left' ? 12 : 100);
+      el('edge14').textContent =
+        current.pattern !== 'solid' &&
+        (narrow < +current.size * 0.68 || +current.size <= 6 || +current.strength < 11)
+          ? 'Fine detail may disappear. Try dots, a wider edge or stronger intensity.'
+          : '';
+      const baseline = target.value === 'one' ? prefs.styleRules?.[typeOf(it)] : null;
+      const base = baseline?.link ? prefs.linkedStyles?.[baseline.link] || baseline : baseline || choices[0];
+      const source =
+        target.value !== 'one'
+          ? 'Month rule'
+          : it.event.info?.paint
+            ? 'Event override'
+            : it.paint
+              ? 'Month rule'
+              : it.program
+                ? 'Program theme'
+                : 'Calendar default';
+      el('sources14').innerHTML =
+        ['Color', 'Pattern', 'Treatment', 'Place', 'Size', 'Strength', 'Clearance']
+          .map((prop) => {
+            const key = prop.toLowerCase();
+            const value = current[key],
+              fav = api.desk.config.customStyles?.find((x) => x.name === current.link);
+            const origin =
+              fav && String(fav[key] ?? (key === 'treatment' ? 'solid' : 0)) === value
+                ? 'Favorite · ' + fav.name
+                : String(
+                      (target.value === 'one' ? styleOf(it) : prefs.styleRules?.[target.value])?.[key] ??
+                        (key === 'treatment' ? 'solid' : 0),
+                    ) === value
+                  ? source
+                  : 'Preview';
+            return `<div class="line14"><span>${prop} · ${esc(value)} · ${esc(origin)}</span><button data-prop14="${prop}">Reset ${prop.toLowerCase()}</button></div>`;
+          })
+          .join('') +
+        '<small>Lettering · automatic contrast. Reset copies the ' +
+        (baseline ? 'month rule' : 'default') +
+        ' value. Apply style to save.</small>';
+      for (const b of el('sources14').querySelectorAll('button'))
+        b.onclick = () => {
+          const prop = b.dataset.prop14;
+          el('style' + prop).value = base[prop.toLowerCase()] ?? (prop === 'Treatment' ? 'solid' : 0);
+          el('linkStyle13').checked = false;
+          preview();
+        };
+
       el('styleContrast').textContent =
         (ratio < 4.5 ? 'Increase edge width or reduce intensity · ' : '') +
         ratio.toFixed(1) +
@@ -253,7 +376,7 @@ export function bindStyles(state, api, selected) {
       el('resetStyle').textContent = k === 'one' ? 'Use month rule' : 'Remove rule';
     };
     const fill = (p) => {
-      for (const k of props) el('style' + k).value = p[k.toLowerCase()] ?? 0;
+      for (const k of props) el('style' + k).value = p[k.toLowerCase()] ?? (k === 'Treatment' ? 'solid' : 0);
       el('linkStyle13').checked = !!p.link;
       preview();
     };
@@ -265,6 +388,7 @@ export function bindStyles(state, api, selected) {
     target.onchange = () =>
       fill(target.value === 'one' ? styleOf(it) : prefs.styleRules?.[target.value] || choices[0]);
     dialog.querySelector('.paintFields').oninput = preview;
+    el('linkStyle13').onchange = preview;
     target.onchange();
     el('keepStyle').onclick = () => {
       const k = target.value;
@@ -282,7 +406,14 @@ export function bindStyles(state, api, selected) {
     function canLink(p) {
       if (!p || p.link === undefined) return true;
       const fav = api.desk.config.customStyles?.find((x) => x.name === p.link);
-      if (!fav || props.some((k) => String(fav[k.toLowerCase()] ?? 0) !== String(p[k.toLowerCase()] ?? 0))) {
+      if (
+        !fav ||
+        props.some(
+          (k) =>
+            String(fav[k.toLowerCase()] ?? (k === 'Treatment' ? 'solid' : 0)) !==
+            String(p[k.toLowerCase()] ?? 0),
+        )
+      ) {
         alert('Save the current settings as a named favorite first.');
         return false;
       }

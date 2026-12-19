@@ -1,3 +1,4 @@
+import {holidayPreview} from './month14.js';
 import {singleDay} from '../features/program.js';
 import { el, esc, panel, close } from './planner.js';
 import { flash } from './toasts.js';
@@ -34,6 +35,9 @@ const value = (id) => el(id).value.trim(),
   on = (id, fn) => (el(id).onclick = fn);
 const cards = (arr, render, none) => arr.map(render).join('') || `<p class="studioEmpty">${none}</p>`;
 const steps = [
+  ['revised14','file-diff','Revised organizer list','Match IDs and accept individual changes'],
+  ['exclusions14','slash-circle','Exclusions','Skip a date, year or source series'],
+  ['removed14','trash3','Deleted events','Recover an event and its sessions'],
   ['templates', 'collection', 'Event templates', 'Start with a saved event'],
   ['forward', 'calendar2-plus', 'Carry forward', 'Choose from the previous month'],
   ['dates', 'calendar3', 'Multiple dates', 'One title, different times'],
@@ -193,7 +197,7 @@ export function bindStudio(state, api) {
      )
      .join('')}</div>${bar(btn('applyRows', 'Add selected events', 'plus-lg', true))}`,
     );
-    const nodes = [...document.querySelectorAll('[data-row]')];
+    const nodes = [...document.querySelectorAll('.planRows [data-row]')];
     nodes.forEach(
       (n) =>
         (n.oninput = (e) => {
@@ -300,7 +304,7 @@ export function bindStudio(state, api) {
     };
     show();
     el('nextSix').closest('.studioBody').onchange = show;
-    on('rulePreview', () => preview(show().map(rowFor), 'Add the next six dates'));
+    on('rulePreview', () => holidayPreview(state,show().map(rowFor),rows=>preview(rows, 'Add the next six dates')).catch(e=>fail(e.message)));
   };
   tools.forward = async () => {
     const key = adjacent(month(), -1);
@@ -1009,7 +1013,7 @@ export function bindStudio(state, api) {
       await flushed();
       await waitForServer();
       if (d !== doc()) return;
-      d.settings.approved = !approved;
+      if(!approved)d.settings.frozenRules=api.rules14();d.settings.approved = !approved;
       api.save(approved ? 'unlock-month' : 'lock-month');
       api.resetHistory();
       await flushed();

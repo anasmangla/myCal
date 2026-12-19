@@ -1,3 +1,4 @@
+import {wordBoxes} from './proof14.js';
 import {lowInk} from './palettes.js';
 import {preparePrint,mapRects,addLinks} from './print-geometry.js';
 import {inventory,placeKey} from './verification.js';
@@ -93,7 +94,7 @@ function layoutMetrics(sheet, options) {
       clipped.add(c.dataset.date);
   }
   for (const n of sheet.querySelectorAll(
-    '.event-chip,.weekband,.keyTitle,.keyItem,.cell-note-preview,.sheet-logo,.calendar-title-editor h2,.branchName,.branchContact,.legend,.stamp,.cell-image-strip',
+    '.event-chip,.weekband,.observance13,.keyTitle,.keyItem,.footnote14,.cell-note-preview,.sheet-logo,.calendar-title-editor h2,.branchName,.branchContact,.legend,.stamp,.cell-image-strip',
   )) {
     const b = n.getBoundingClientRect();
     if (!b.width || !b.height) continue;
@@ -105,7 +106,7 @@ function layoutMetrics(sheet, options) {
       const pt = parseFloat(getComputedStyle(n).fontSize) * 0.75;
       min = Math.min(pt, min);
       if (pt + 0.01 < limit) lowText.push({ label, day, pt });
-      targets.push({ ...rect, key, day, label, tiny: pt + 0.01 < limit });
+      targets.push({ ...rect, key, day, label,fullText:n.innerText||'', tiny: pt + 0.01 < limit });
     }
     if(day&&b.bottom>bounds.bottom+1)clipped.add(day);
     if(n.classList.contains('programBand')&&day){
@@ -147,6 +148,11 @@ export async function captureSheet(node, scale = 3, gray = false, options = {}) 
     await Promise.all([...sheet.querySelectorAll('img')].map((img) => img.decode()));
     fitBands(sheet.querySelector('.month-grid'),!!options.heights?.length);
     placeKey(sheet,options);const checks = { inventory:inventory(sheet),...proofChecks(sheet), ...layoutMetrics(sheet, options) };
+    if(options.wordCheck14){
+     checks.words=wordBoxes(sheet);
+     for(const n of sheet.querySelectorAll('.event-chip,.weekband,.keyTitle,.keyItem,.footnote14,.observance13'))
+      for(const t of [n,...n.querySelectorAll('*')]){t.style.setProperty('color','transparent','important');t.style.setProperty('text-shadow','none','important')}
+    }
     let canvas = await html2canvas(sheet, {
       backgroundColor: '#fff',
       scale,

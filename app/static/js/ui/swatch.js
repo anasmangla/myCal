@@ -24,8 +24,16 @@ const lum = (c) =>
     const f = v / 255;
     return y + [0.2126, 0.7152, 0.0722][i] * (f <= 0.04045 ? f / 12.92 : ((f + 0.055) / 1.055) ** 2.4);
   }, 0);
+export function fillTone(p) {
+  const color = rgb(p.color);
+  return p.treatment === 'outline'
+    ? [255, 255, 255]
+    : p.treatment === 'tint'
+      ? color.map((v) => Math.round(213 + v * 0.165))
+      : color;
+}
 export function contrast(p) {
-  const base = rgb(p.color),
+  const base = fillTone(p),
     alpha =
       p.pattern === 'solid' || p.place !== 'whole' || +p.clearance
         ? 0
@@ -60,10 +68,17 @@ export function swatch(n, p, tint = false) {
     '<path d="M-6 6L6 -6M-6 18L18 -6M6 18L18 6" stroke="' + ink + '" stroke-width="3"/>',
     '<circle cx="6" cy="6" r="2.7"/>',
     '<path d="M0 2h12v2H0zM0 6h12v1H0z"/>',
+    '<path d="M-1 3L6 9L13 3" stroke="' + ink + '" stroke-width="2.5" fill="none"/>',
+    '<path d="M-1 6Q2 0 6 6T13 6" fill="none" stroke="' + ink + '" stroke-width="2.2"/>',
+    '<path d="M0 0L12 12M12 0L0 12" stroke="' + ink + '" stroke-width="1.9"/>',
   ][pattern];
   n.style.setProperty('--programColor', c);
   n.style.setProperty('--programTint', `rgba(${r},${g},${b},.1)`);
-  if (tint) return;
+  const light = ['tint', 'outline'].includes(p.treatment);
+  if (tint && !p.treatment) return;
+  if (light) n.style.setProperty('border', '1.5px solid ' + c, 'important');
+  else n.style.removeProperty('border');
+  n.dataset.treatment = p.treatment || 'solid';
   const image = shape
     ? 'url("data:image/svg+xml;base64,' +
       btoa(
@@ -72,7 +87,7 @@ export function swatch(n, p, tint = false) {
       '")'
     : 'none';
   n.classList.add('styledItem');
-  n.style.setProperty('background-color', c, 'important');
+  n.style.setProperty('background-color', 'rgb(' + fillTone(p).join(',') + ')', 'important');
   n.style.setProperty('color', ink, 'important');
   n.style.removeProperty('padding-left');
   n.style.backgroundImage = 'none';

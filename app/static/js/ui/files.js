@@ -43,7 +43,7 @@ export async function releaseSnapshot(doc, filter, settings, brand) {
   const dates = Object.fromEntries(
     await Promise.all(Object.entries(days).map(async ([d, v]) => [d, await hash(v)])),
   );
-  const { shared, reviews, acceptedChecks, presentation, hiddenMeta, ...style } = doc.settings;
+  const { removed14,frozenRules,shared, reviews, acceptedChecks, presentation, hiddenMeta, ...style } = doc.settings;
   const { format, batch, filter: audience, ...visual } = settings;
   const layout = await hash([doc.title, style, brand, visual, hiddenMeta?.holidays, hiddenMeta?.islamic]);
   return { references, filter, rows, dates, layout, proofLeagues: doc.proofLeagues, settings };
@@ -53,7 +53,7 @@ export async function changedRelease(state, api, file) {
   let appearance = false;
   for (const original of file.copies) {
     const doc = api.publicCopy(state.doc, false, original.settings.images);
-    doc.compact = original.settings.compact;
+    doc.gameLook=original.settings.gameLook;doc.compact = original.settings.compact;
     doc.proofLeagues = original.proofLeagues;
     doc.showUrdu = original.settings.bilingual;
     const current = await releaseSnapshot(doc, original.filter, original.settings, api.layout());

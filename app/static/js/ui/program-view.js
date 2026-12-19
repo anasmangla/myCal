@@ -7,6 +7,8 @@ import { labelFor, shortDate, localBreak } from '../features/schedule.js';
 import { enableEventDrag } from './drag.js';
 
 function colors(node, it) {
+  if(!it.paint&&['chevrons','waves','crosshatch'].includes(it.program.pattern)&&node.classList.contains('programBand')){
+ swatch(node,styleOf(it));return}
   if (it.paint) {
     swatch(node, it.paint, !node.classList.contains('programBand'));
     return;
@@ -237,7 +239,12 @@ export function drawBands(body, weekDates, rows, open, context, drop, decorate, 
         if (same(col - 1)) continue;
         let last = col;
         while (last < 6 && same(last + 1)) last++;
-        list.push({ i, col, last, item, same, days });
+        let ranked=item;
+        for(let pos=col;pos<=last;pos++){
+          const candidate=same(pos);
+          if(candidate?.rank<0){ranked={...item,rank:candidate.rank};break}
+        }
+        list.push({ i, col, last, item:ranked, same, days });
       }
     runs.push(...packWeek(list));
   }
@@ -293,12 +300,16 @@ export function drawBands(body, weekDates, rows, open, context, drop, decorate, 
     decorate(btn, { ...item, session: null, cancelled: !!item.event.info?.cancelled }, bar);
     btn.style.removeProperty('background-color');
     colors(btn, item);
+    let phase=offsetOf(item.event.startDate,days[col]);
+    const sessions=item.event.info?.program?.days||{};
+    for(let i=phase-1;i>=0;i--)if(sessions[i]?.gap){phase-=i+1;break}
+    btn.dataset.phase14=Math.max(0,phase);
     btn.dataset.series = item.seriesKey;
     if (item.keyNumber) {
       btn.dataset.ref = item.keyNumber;
       btn.prepend(tag('b', 'jumpRef', number.trim() + ' '));
     }
-    if (!item.paint) btn.prepend(tag('u', ''));
+    if (!item.paint&&!btn.dataset.motif) btn.prepend(tag('u', ''));
     btn.title =
       'Drag either end to resize · Right-click for layout and days\n' + where + ' · ' + item.event.title;
     btn.setAttribute(
@@ -371,6 +382,8 @@ export function fitBands(grid, manual = false) {
     const { row, col, last } = b.dataset,
       first = 7 * row + Number(col),
       end = 7 * row + Number(last) + 1;
+    const offset=-Math.round((Number(b.dataset.phase14)||0)*grid.clientWidth/7);
+    for(const tile of [b,...b.querySelectorAll('u,.motifTab')])tile.style.backgroundPositionX=offset+'px';
     const y = Math.max(...slots.slice(first, end));
     b.style.setProperty('--barY', y + 'px');
     slots.fill(y + height + 3, first, end);

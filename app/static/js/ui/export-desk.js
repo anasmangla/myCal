@@ -1,3 +1,6 @@
+import { readPreference, savePreference } from '../storage/cloud.js';
+import { bindDelivery } from './delivery14.js';
+import { chooseNote } from './proof14.js';
 import { bindPress, chooseBreak, weeklyFiles } from './press.js';
 import { outputTools } from './output-tools.js';
 import { verify, scaled, verifyFile } from './verification.js';
@@ -25,11 +28,14 @@ export function bindExport(state, api) {
     api.leaveChecks?.();
     const month = state.doc.month,
       stem = api.edition(),
+      detailKey = 'delivery14-' + month + (state.doc.workingOn ? '-draft' : ''),
+      detail = JSON.parse(readPreference(detailKey, '{}') || '{}'),
       opts = {
         filter: state.filter,
         leagues: ['nhl', 'nfl'].filter((k) => el(k + 'Toggle').checked),
         gray: false,
         images: false,
+        gameLook: state.doc.settings.gameLook || 'full',
         bilingual: false,
         format: 'pair',
         limit: 7,
@@ -38,6 +44,8 @@ export function bindExport(state, api) {
         heights: [],
         batch: [],
         ...saved,
+        notes14: saved.notes14 ?? detail.notes14 ?? {},
+        omitWeeks14: saved.omitWeeks14 ?? detail.omitWeeks14 ?? {},
       };
     const audiences = [...el('audienceFilter').options].map((o) => ({ key: o.value, name: o.textContent }));
     const presets = config.presets || [];
@@ -63,8 +71,12 @@ export function bindExport(state, api) {
        <div id="previousWarning" hidden></div>
        <div class="presetLine"><select id="presetPick" aria-label="Export preset"><option value="">Choose a preset…</option>${presets.map((p, i) => option(i, p.name)).join('')}</select>${control('savePreset', 'Save', 'bookmark-plus')}</div>
        <label>Audience<select id="proofAudience">${audiences.map((a) => option(a.key, a.name, opts.filter)).join('')}</select></label>
+       <label>Game detail<select id="gameLook14">${option('full', 'Team names and logos', opts.gameLook) + option('compact', 'Abbreviations and small logos', opts.gameLook) + option('quiet', 'Quiet text', opts.gameLook)}</select></label>
        <div class="proofChecks">${check('copyNhl', 'Sabres', opts.leagues.includes('nhl'))}${check('copyNfl', 'Bills', opts.leagues.includes('nfl'))}${check('gameMarks13', 'Team logos', opts.gameMarks !== false)}${check('bilingual', 'English + Urdu', opts.bilingual)}${check('mono', 'Grayscale', opts.gray)}${check('copyImages', 'Public images', opts.images)}</div>
        <div class="proofOptions">${control('printLabels', 'Print titles & Urdu')}${control('printCopy', 'Print options')}</div>
+       <details id="monthly14"><summary>Monthly delivery &amp; review</summary><div class="proofTools">
+       ${check('noteMode14', 'Click a printed detail to move it to a note', false)}
+       ${control('clearNotes14', 'Restore all notes to grid') + control('compare14', 'Letter vs. A4', 'layout-split') + control('proofread14', 'Check printed words', 'spellcheck') + control('weeks14', 'Review weekly images', 'images') + control('queue14', 'Delivery checklist & changes', 'list-check')}</div></details>
        <details id="press13"><summary>Print style, links &amp; sharing size</summary><div class="proofTools">
        ${check('ink13', 'Low-ink PDF · keep PNG colors', opts.lowInk)}${check('wrapMode', 'Click a title on the proof to set a line break', false)}
        ${control('size13', 'Preview PNG or PDF at size', 'zoom-in')}${control('maps13', 'Approve public maps', 'geo-alt')}<small id="mapsSummary"></small></div></details>
@@ -175,6 +187,7 @@ export function bindExport(state, api) {
     }
     function read() {
       Object.assign(opts, {
+        gameLook: el('gameLook14').value,
         gameMarks: el('gameMarks13').checked,
         lowInk: el('ink13').checked,
         cap: +el('capPNG').value,
@@ -195,6 +208,9 @@ export function bindExport(state, api) {
     }
     const change = () => {
       read();
+      const value = JSON.stringify({ notes14: opts.notes14, omitWeeks14: opts.omitWeeks14 });
+      if (value !== readPreference(detailKey, '{"notes14":{},"omitWeeks14":{}}'))
+        savePreference(detailKey, value);
       approved = [];
       refresh();
     };
@@ -260,6 +276,7 @@ export function bindExport(state, api) {
         b.setAttribute('aria-label', b.title);
         b.onclick = () => {
           if (pending) return;
+          if (el('noteMode14').checked) return chooseNote(match, r, opts, change);
           if (el('wrapMode').checked) return chooseBreak(match, opts, change);
           if (!api.editable()) return;
           const pos = editState(),
@@ -336,6 +353,7 @@ export function bindExport(state, api) {
         await prepareSports(month, opts.leagues);
         if (!valid() || token !== serial) return;
         const copy = api.publicCopy(state.doc, false, opts.images);
+        copy.gameLook = opts.gameLook;
         copy.compact = opts.compact;
         copy.proofLeagues = opts.leagues;
         copy.showUrdu = opts.bilingual;
@@ -392,6 +410,11 @@ export function bindExport(state, api) {
           full: pdfPage.blob,
           blob: resized.blob,
         };
+        el('clearNotes14').textContent =
+          'Restore notes to grid (' + Object.keys(opts.notes14 || {}).length + ')';
+        el('weeks14').textContent =
+          'Review weekly images' +
+          (opts.omitWeeks14?.[filter]?.length ? ' · ' + opts.omitWeeks14[filter].length + ' excluded' : '');
         annotate(result, copy, filter);
         const notices = [...issues];
         if (resized.warning) notices.push(resized.warning);
@@ -515,9 +538,11 @@ export function bindExport(state, api) {
         if (valid()) busy(false);
       }
     }
+    bindDelivery(state, api, opts, () => proof, change, audiences);
     bindPress(state, api, opts, () => proof, change);
     outputTools(state, api, opts, () => proof, change);
     for (const id of [
+      'gameLook14',
       'gameMarks13',
       'ink13',
       'capPNG',
@@ -601,7 +626,15 @@ export function bindExport(state, api) {
         .slice(0, 60);
       if (!name) return;
       read();
-      const options = { ...opts, wraps: undefined, approvedMaps: undefined, compact: undefined, heights: [] };
+      const options = {
+        ...opts,
+        notes14: undefined,
+        omitWeeks14: undefined,
+        wraps: undefined,
+        approvedMaps: undefined,
+        compact: undefined,
+        heights: [],
+      };
       const next = [{ name, options }, ...presets.filter((p) => p.name !== name)];
       if (settings({ presets: next })) {
         api.exportDesk(opts, editState());

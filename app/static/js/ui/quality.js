@@ -42,7 +42,8 @@ export function bindChecks(state, api, focusDay) {
     el('flowEdit').ariaPressed = 'true';
     focusDay(null);
   };
-  api.checkMonth = () => {
+  api.checkMonth = (resume) => {
+    api.leave14?.();
     close();
     if (!el('proofDock').hidden) el('closeProof').click();
     if (state.mode !== 'grid') el('gridBtn').click();
@@ -54,7 +55,7 @@ export function bindChecks(state, api, focusDay) {
     document.body.classList.add('checkingMonth');
     el('flowCheck').ariaPressed = 'true';
     el('flowEdit').ariaPressed = 'false';
-    category = 'All';
+    category=resume?.category||'All';if(resume?.current)current=resume.current;
     api.renderChecks();
   };
   const rowName = (issue) =>
@@ -163,7 +164,7 @@ export function bindChecks(state, api, focusDay) {
         list.findIndex((x) => x.key === current),
       ),
       issue = list[idx];
-    current = issue?.key;
+    current = issue?.key;if(current)api.checkpoint14?.({category,current});
     el('checkBadge').textContent = el('preflightCount').textContent = all.length;
     const venue = issue?.reason === 'Missing venue',
       time = issue?.reason === 'Missing time',

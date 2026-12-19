@@ -1,3 +1,4 @@
+import {scopePreview} from './workspace14.js';
 import {mapping,remap,schedules} from './session-tools.js';
 import {singleDay} from '../features/program.js';
 import { el, esc, panel, close } from './planner.js';
@@ -44,7 +45,7 @@ function chooseScope(it, verb, run, layout) {
   <button id="wholeSeries">${glyph('calendar-range')} ${monthOnly ? 'All dates this month' : 'Entire series'}<small>${shortDate(it.event.startDate)} – ${shortDate(it.event.endDate)}</small></button>
   <button id="noAction">Cancel</button></div>`,
   );
-  if(el('pickProgram'))el('pickProgram').onclick=layout;
+  scopePreview(it,monthOnly);if(el('pickProgram'))el('pickProgram').onclick=layout;
   el('justOne').onclick = () => {
     close();
     run('single');
@@ -161,6 +162,11 @@ export function bindEditing(state, api) {
   api.run = (action, it, dropDate) => {
     dismiss();
     close();
+    if(action==='special14')return api.special14(it,copied);
+    if(action==='hold14')return api.hold14(it);
+    if(action==='exclude14')return api.tools.exclusions14(it);
+    if(action==='split14')return api.split14(it);
+    if(action==='itinerary14')return api.itinerary14(it);
     if(action==='similar')return api.similar(it);if(action==='inline')return api.quickEdit(it);if(action==='paint')return api.paint(it);if(action==='style')return api.styles(it);if(action==='ungroup')return api.ungroup(it);if(action==='template')return api.template(it.event);
     if(action==='cancel')return api.cancelEvent(it);
     if(action==='program')return api.programDialog(it);
@@ -258,17 +264,30 @@ export function bindEditing(state, api) {
       ${it.program&&!it.event.info?.cancelled?item('cancelDay','calendar-minus',(it.session.dayOff?'Reinstate ':'Cancel ')+shortDate(it.occurrenceDate)+' only'):''}
       ${item('move', 'calendar-event', 'Move to another date')}
       ${item('duplicate', 'copy', 'Duplicate on a date')}
-      ${item('copy', 'clipboard', 'Copy for pasting')}
+      ${item('copy', 'clipboard', 'Copy for pasting')}${copied?item('special14','clipboard-check','Paste selected fields…'):''}
+      ${it.program?item('itinerary14','file-pdf','Program itinerary…'):''}${it.program&&it.event.endDate>it.event.startDate?item('split14','scissors','Split before a date…'):''}
+      ${!builtin(it)&&it.event.recurrenceType!=='weekly'?item('hold14','calendar2-plus','Alternative dates…'):''}
+      ${builtin(it)||it.event.info?.importKey?item('exclude14','slash-circle','Exclude on future imports…'):''}
       ${item('details', 'info-circle', 'View details')}
       ${item('template','collection','Save as template')}
-      ${item('cancel','calendar-x',it.event.info?.cancelled?'Reinstate event':it.program?'Cancel entire event':'Mark cancelled')}
+
       <hr>${item('add', 'plus-circle', 'Add another event · N')}
       ${item('note', 'journal-text', 'Day notes & images')}
       ${!builtin(it) ? item('private', it.event.visibility === 'private' ? 'unlock' : 'lock', it.event.visibility === 'private' ? 'Include in community copy' : 'Make private' + (moreThanOne(it) ? ' · series' : '')) : ''}
-      <hr>${!builtin(it) ? item('hide', 'eye-slash', n>1?'Hide one date or '+n+' this month…':'Hide this date') : ''}
-      ${item('remove', builtin(it) ? 'eye-slash' : 'trash3', builtin(it) ? (n>1?'Hide one date or '+n+' this month…':'Hide this date') : n>1?'Delete one date or series ('+n+' here)…':'Delete local event')}
-      <small class="scopeHint">Hide keeps the source. Restore in Settings → Hidden items.${builtin(it)?'':' Delete removes the local entry. Undo restores it.'}</small>`;
+      <hr>${item('cancel','calendar-x',it.event.info?.cancelled?'Reinstate event':it.program?'Cancel entire event · Print “Cancelled”':'Cancel publicly · Print “Cancelled”')}
+      ${!builtin(it) ? item('hide', 'eye-slash', n>1?'Hide from copy · choose dates…':'Hide from copy · omit entry') : ''}
+      ${item('remove', builtin(it) ? 'eye-slash' : 'trash3', builtin(it) ? (n>1?'Hide from copy · choose dates…':'Hide from copy · omit entry') : n>1?'Delete one date or series ('+n+' here)…':'Delete local event')}
+      <small class="scopeHint">Hide omits the entry. Restore in Hidden items.${builtin(it)?'':' Delete moves a local entry to Deleted events.'}</small>`;
     api.pinMenu(menu);menu.querySelectorAll('[data-act]').forEach((b) => (b.onclick = () => api.run(b.dataset.act, it)));
+    if(it.program)for(const b of menu.querySelectorAll('[data-act="cancelDay"],[data-act="cancel"],[data-act="program"]')){
+      const clear=()=>document.querySelectorAll('.scopeDate14').forEach(n=>n.classList.remove('scopeDate14'));
+      b.onmouseleave=b.onblur=clear;
+      b.onmouseenter=b.onfocus=()=>{clear();for(const c of document.querySelectorAll('#calendarBody .day-cell')){
+      const day=c.dataset.date;
+      if(b.dataset.act==='cancelDay'?day===it.occurrenceDate:state.rows[day]?.some(row=>row.seriesKey===it.seriesKey))c.classList.add('scopeDate14')
+      }};
+      b.addEventListener('click',clear,true)
+    }
     place(menu, x, y);
   };
   api.dateMenu = (date, x, y) => {

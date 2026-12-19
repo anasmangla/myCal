@@ -35,7 +35,23 @@ export function preparePrint(sheet, options) {
     if (label) label.append(' · ' + options.weekLabel);
     sheet.classList.add('singleWeek13');
   }
+  const footnotes = new Map();
   for (const n of sheet.querySelectorAll('[data-key]')) {
+    const note = options.notes14?.[n.dataset.key];
+    if (note?.text) {
+      const nodes = textNodes(n),
+        found = nodes.findLast((t) => t.data.includes(note.text));
+      if (found) {
+        if (!footnotes.has(n.dataset.key)) footnotes.set(n.dataset.key, { ...note, num: footnotes.size + 1 });
+        const i = found.data.lastIndexOf(note.text);
+        found.data =
+          found.data.slice(0, i) +
+          '[' +
+          footnotes.get(n.dataset.key).num +
+          ']' +
+          found.data.slice(i + note.text.length);
+      }
+    }
     const spec = options.wraps?.[n.dataset.key];
     if (!spec) continue;
     for (const t of textNodes(n)) {
@@ -49,6 +65,22 @@ export function preparePrint(sheet, options) {
         str = str.replaceAll(spec.place, spec.place.replaceAll(' ', '\u00a0'));
       t.data = str.replace(/(\d) (AM|PM)\b/gi, '$1\u00a0$2');
       if (t.data.includes('\n')) t.parentElement.style.setProperty('white-space', 'pre-line', 'important');
+    }
+  }
+  if (footnotes.size) {
+    let footer = sheet.querySelector('.programKey');
+    if (!footer) {
+      footer = document.createElement('div');
+      footer.className = 'programKey';
+      grid.after(footer);
+    }
+    for (const [key, { day, num, text }] of footnotes) {
+      const row = document.createElement('div');
+      row.dataset.key = key;
+      row.dataset.from = day;
+      row.className = 'footnote14';
+      row.textContent = '[' + num + '] ' + day + ' · ' + text;
+      footer.append(row);
     }
   }
 }

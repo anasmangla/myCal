@@ -1,3 +1,4 @@
+import {printOrder} from '../features/month14.js';
 import {dailyChip,hasSession} from './program-view.js';
 import {enableEventDrag} from './drag.js';
 import { buildMonthGrid, isoDate } from '../utils/dates.js';
@@ -435,7 +436,11 @@ export function renderCalendar({
       }
 
       const list = cell.querySelector('.event-list');
-      (events[key] || []).forEach((item) => {
+      if(onDay&&!state.doc.community){
+       const holds=state.doc.events.filter(e=>e.info?.holds14?.includes(key));
+       if(holds.length){const hold=document.createElement('button');hold.className='privateHold14 no-print';hold.textContent='Private hold · '+holds.map(x=>x.title).join(' / ');hold.onclick=e=>{e.stopPropagation();onDay(key)};list?.append(hold)}
+      }
+      printOrder(state.doc,key,events[key]||[]).forEach((item) => {
         if (isBar(item)&&!hasSession(item)) return;
         const chip = document.createElement('button');
         chip.type='button';
