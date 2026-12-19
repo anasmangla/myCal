@@ -427,8 +427,8 @@ function reviewMonth(state, api, previous) {
       el('addBtn').click();
     });
   el('toProof').onclick = () => {
-    close();
     el('communityBtn').click();
+    el('closePanel').focus({ preventScroll: true });
   };
   if (previous) {
     el('reviewSearch').value = previous.query;

@@ -110,14 +110,15 @@ export function communityPreview(state, api, publicCopy) {
     if (objectURL) URL.revokeObjectURL(objectURL);
     objectURL = null;
   };
-  dialog.addEventListener(
-    'close',
-    () => {
-      serial++;
-      release();
-    },
-    { once: true },
-  );
+  // A previous panel may have queued a close event on this shared dialog.
+  // Cancel only the preview that actually closed or was replaced.
+  const dispose = () => {
+    if (dialog.open && frame.isConnected) return;
+    dialog.removeEventListener('close', dispose);
+    serial++;
+    release();
+  };
+  dialog.addEventListener('close', dispose);
   const refresh = async () => {
     const job = ++serial;
     busy(true);
