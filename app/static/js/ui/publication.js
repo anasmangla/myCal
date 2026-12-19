@@ -6,6 +6,7 @@ import { revision, clock, longDate, shortDate, makeSchedule, tentative } from '.
 
 function publicCopy(doc, include, images) {
   const copy = structuredClone(doc);
+  copy.community=!include;
   if (!include) copy.events = copy.events.filter((e) => e.visibility !== 'private');
   for (const [date, c] of Object.entries(copy.cells)) {
     if (c.visibility === 'private' && !include) delete copy.cells[date];
@@ -28,13 +29,15 @@ function addDetailPages(sheet, rows, doc) {
     if (!list.length) continue;
     const n = index.size + 1;
     index.set(date, n);
-    entries += `<section><h3>${n}. ${esc(longDate(date))}</h3>${list.map((it) => `<div>${it.cancelled?'Cancelled · ':''}${esc(it.displayText)} ${it.event.startTime ? '' : ' · ' + esc(it.when)}${it.isUsaJamaat && it.location ? ' · ' + esc(it.location) : ''}${it.isTentative ? ' · Tentative' : ''}${it.review ? ' · Review overlap' : ''}</div>`).join('')}</section>`;
+    entries += `<section><h3>${n}. ${esc(longDate(date))}</h3>${list.map((it) => `<div>${it.cancelled?'Cancelled · ':''}${esc(it.displayText)} ${(it.session?.startTime||it.event.startTime) ? '' : ' · ' + esc(it.when)}${!it.session && it.isUsaJamaat && it.location ? ' · ' + esc(it.location) : ''}${it.isTentative ? ' · Tentative' : ''}${it.review ? ' · Review overlap' : ''}</div>`).join('')}</section>`;
   }
+  sheet.querySelector('.programKey')?.remove();
   sheet.classList.add('numbered');
   sheet.querySelectorAll('.weekband,.event-chip').forEach((b) => b.remove());
   for (const cell of sheet.querySelectorAll('[data-in-month="true"]')) {
     const num = index.get(cell.dataset.date);
     cell.style.setProperty('--slots', 0);
+    cell.style.removeProperty('--barGap');
     if (num) cell.querySelector('.event-list').innerHTML = `<strong>See #${num}</strong>`;
   }
   sheet.querySelector('.month-grid').style.gridTemplateRows =

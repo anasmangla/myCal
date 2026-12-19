@@ -17,11 +17,11 @@ export function visibilityPopup(doc, filter, back) {
   };
   panel(
     'Who sees what?',
-    `<p>Event dates for ${esc(filter)}. Recurring events count once per date. These lists stay private.</p>
+    `<p>Dates for ${esc(filter)}. Private sessions hide their details. The shared event banner stays visible.</p>
  <div class="audits">${Object.entries(lists)
    .map(
      ([key, rows]) =>
-       `<details><summary>${key} · ${rows.length}</summary><small>${reason[key]}</small>${rows.map((it) => `<div>${shortDate(it.occurrenceDate)} · ${esc(it.event.title)} · ${esc(it.when)}</div>`).join('')}</details>`,
+       `<details><summary>${key} · ${rows.length}</summary><small>${reason[key]}</small>${rows.map((it) => `<div>${shortDate(it.occurrenceDate)} · ${esc(it.session?.title||it.event.title)} · ${esc(it.when)}</div>`).join('')}</details>`,
    )
    .join('')}</div>${back ? button('auditBack', 'Back to proof') : ''}`,
     true,

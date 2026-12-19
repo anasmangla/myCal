@@ -270,3 +270,97 @@ test('Pack differently named downloadable files in one archive', async () => {
     ]),
   );
 });
+
+import { packWeek, programFor, singleDay, sliceInfo } from '../app/static/js/features/program.js';
+function programMonth() {
+  const doc = month('2027-03');
+  doc.settings.showUsaJamaat = false;
+  doc.events = [
+    normalizeEvent({
+      id: 'weekend',
+      title: 'Training weekend',
+      startDate: '2027-03-13',
+      endDate: '2027-03-16',
+      location: 'Main hall',
+      info: {
+        program: {
+          layout: 'daily',
+          theme: 'plum',
+          pattern: 'dots',
+          days: {
+            0: { start: '18:00', activity: 'Arrivals' },
+            1: { start: '11:00', activity: 'Lecture', venue: 'Library' },
+            2: { start: '09:30', activity: 'Prepare materials', venue: 'Private office', private: true },
+            3: { start: '10:00', activity: 'Closing', cancelled: true },
+          },
+        },
+      },
+    }),
+  ];
+  return doc;
+}
+test('Program dates keep local times over DST and cancel only the selected day', () => {
+  const doc = programMonth();
+  const rows = makeSchedule(doc);
+  assert.match(rows['2027-03-13'][0].when, /6:00 PM EST/);
+  assert.match(rows['2027-03-14'][0].when, /11:00 AM EDT/);
+  assert.equal(rows['2027-03-14'][0].location, 'Library');
+  assert.equal(rows['2027-03-15'][0].session.private, true);
+  assert.equal(rows['2027-03-16'][0].cancelled, true);
+  assert.equal(publicList(doc, 'All').filter((x) => x.cancelled).length, 1);
+  assert.doesNotMatch(JSON.stringify(publicList(doc, 'All')), /Private office|Prepare materials/);
+  const text = calendarText(rangeEvents(doc, 'All'), 'Public');
+  assert.doesNotMatch(text, /Private office|Prepare materials/);
+  assert.match(text, /Lecture/);
+  assert.match(text, /Cancelled/);
+});
+test('Moving retains relative day details, resizing keeps values on their calendar dates', () => {
+  const doc = programMonth(),
+    e = doc.events[0];
+  const trim = sliceInfo(e, '2027-03-14', '2027-03-15');
+  assert.deepEqual(Object.keys(trim.program.days), ['0', '1']);
+  assert.equal(trim.program.days[0].activity, 'Lecture');
+  assert.equal(trim.program.days[1].private, true);
+  assert.equal(sliceInfo(e, '2027-03-10', '2027-03-16').program.days[4].activity, 'Lecture');
+  assert.equal(singleDay(e, '2027-03-15').visibility, 'private');
+  assert.equal(singleDay(e, '2027-03-15').info.program, undefined);
+  e.startDate = '2027-03-20';
+  e.endDate = '2027-03-23';
+  assert.equal(makeSchedule(doc)['2027-03-21'][0].session.activity, 'Lecture');
+});
+test('Layouts and key numbers belong to events, with the same reference across weeks', () => {
+  const doc = programMonth(),
+    e = doc.events[0];
+  e.info.program.layout = 'key';
+  doc.events.push(normalizeEvent({ ...e, id: 'key2', title: 'More', startDate: '2027-03-14' }));
+  doc.events.push(
+    normalizeEvent({
+      ...e,
+      id: 'banner',
+      title: 'Campaign',
+      info: { program: { layout: 'banner', theme: 'cedar', pattern: 'double' } },
+    }),
+  );
+  const rows = makeSchedule(doc);
+  const key = (day, id) => rows[day].find((it) => it.event.id === id).keyNumber;
+  assert.equal(key('2027-03-13', 'weekend'), 1);
+  assert.equal(key('2027-03-16', 'weekend'), 1);
+  assert.equal(key('2027-03-16', 'key2'), 2);
+  assert.equal(key('2027-03-15', 'banner'), undefined);
+  assert.equal(programFor(doc.events[2]).theme, 'cedar');
+  assert.equal(programFor(doc.events[2]).pattern, 'double');
+});
+test('Overlapping runs reserve separate tracks and release space for the next event', () => {
+  const runs = [
+    [0, 2],
+    [1, 4],
+    [1, 5],
+    [3, 5],
+    [6, 6],
+  ].map(([col, last], i) => ({ col, last, item: { seriesKey: String(i) } }));
+  packWeek(runs);
+  assert.deepEqual(
+    runs.map((r) => r.lane),
+    [0, 1, 2, 0, 0],
+  );
+});

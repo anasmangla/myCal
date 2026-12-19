@@ -1,3 +1,4 @@
+import {singleDay} from '../features/program.js';
 import { el, esc, panel, close } from './planner.js';
 import { flash } from './toasts.js';
 import { enableEventDrag } from './drag.js';
@@ -622,6 +623,11 @@ export function bindStudio(state, api) {
             origin: e.info?.origin || it.seriesKey,
             ...(it.isUsaJamaat ? { national: it.seriesKey, base: nationalFields(e) } : {}),
           };
+        if(!whole && it.program){
+          const d=singleDay(e,it.occurrenceDate);
+          Object.assign(next,{title:d.title,location:d.location,visibility:d.visibility,allDay:d.allDay,startTime:d.startTime,endTime:d.endTime});
+          next.info={...next.info,cancelled:d.info?.cancelled};delete next.info.program;
+        }
         await batch(
           [next],
           move

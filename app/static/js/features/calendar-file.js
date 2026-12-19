@@ -35,13 +35,15 @@ function fold(line) {
 export function rangeEvents(doc, audience, daily = false) {
   const rows = [],
     tail = new Map();
-  const map = makeSchedule(doc, audience);
+  const map = makeSchedule({...doc,community:doc.community!==false}, audience);
   for (const day of Object.keys(map).sort())
     for (const it of map[day]) {
-      const e = it.event,
+      const e = it.session ? {...it.event,...it.session,allDay:!it.session.startTime} : it.event,
         prior = tail.get(it.seriesKey);
       if (
         !daily &&
+        !Object.keys(e.info?.program?.days || {}).length &&
+        !Object.keys(e.labels || {}).length &&
         prior &&
         !e.startTime &&
         (!e.recurrenceType || e.recurrenceType === 'none') &&
@@ -51,7 +53,7 @@ export function rangeEvents(doc, audience, daily = false) {
         continue;
       }
       const row = { ...e, title:(it.cancelled?'Cancelled · ':'')+e.title, startDate: day, endDate: day, id: e.id + '-' + day };
-      if (daily && it.seriesSpanDays > 1)
+      if (daily && it.seriesSpanDays > 1&&!it.session?.hidden)
         row.title = (it.cancelled?'Cancelled · ':'')+(e.labels?.[it.dayNumber - 1] || `Day ${it.dayNumber} · ${e.title}`);
       if (it.review) row.notes = 'Review overlap with ' + it.review + '\n' + (row.notes || '');
       rows.push(row);

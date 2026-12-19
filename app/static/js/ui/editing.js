@@ -1,3 +1,4 @@
+import {singleDay} from '../features/program.js';
 import { el, esc, panel, close } from './planner.js';
 import { endOfMonth, shortDate, longDate, shift, today, clock } from '../features/schedule.js';
 import { flash } from './toasts.js';
@@ -28,7 +29,7 @@ const hideKey = (it, all) => [
   all ? it.seriesKey : it.occurrenceKey,
 ];
 
-function chooseScope(it, verb, run) {
+function chooseScope(it, verb, run, layout) {
   if (!moreThanOne(it)) return run('single');
   const monthOnly = builtin(it) || verb === 'Hide';
   panel(
@@ -36,11 +37,13 @@ function chooseScope(it, verb, run) {
     `<p><b>${esc(it.event.title)}</b></p>
   <p class="rangeDates">${shortDate(it.event.startDate)} – ${shortDate(it.event.endDate)} · ${it.event.recurrenceType==='weekly'?'Repeats weekly':Math.round((Date.parse(it.event.endDate)-Date.parse(it.event.startDate))/86400000)+1+' calendar days'}</p>
   <div class="choiceList">
+  ${it.program&&verb==='Edit'&&layout?'<button id="pickProgram">'+glyph('palette')+' Multi-day layout &amp; days<small>Color, pattern, day details and cancellations</small></button>':''}
   <button id="justOne">${glyph('calendar-event')} Only ${longDate(it.occurrenceDate)}</button>
   ${verb==='Edit'&&!builtin(it)&&it.event.recurrenceType==='weekly'?'<button id="futureDates">This and future dates · '+shortDate(it.occurrenceDate)+'</button>':''}
   <button id="wholeSeries">${glyph('calendar-range')} ${monthOnly ? 'All dates this month' : 'Entire series'}<small>${shortDate(it.event.startDate)} – ${shortDate(it.event.endDate)}</small></button>
   <button id="noAction">Cancel</button></div>`,
   );
+  if(el('pickProgram'))el('pickProgram').onclick=layout;
   el('justOne').onclick = () => {
     close();
     run('single');
@@ -159,6 +162,8 @@ export function bindEditing(state, api) {
     close();
     if(action==='template')return api.template(it.event);
     if(action==='cancel')return api.cancelEvent(it);
+    if(action==='program')return api.programDialog(it);
+    if(action==='cancelDay')return api.cancelDay(it);
     if(!['details','copy'].includes(action)&&!api.editable())return;
     if (action === 'details') return api.inspect(it);
     if (action === 'note') return api.note(it.occurrenceDate);
@@ -186,6 +191,7 @@ export function bindEditing(state, api) {
           datePicker(state, api, it, scope, false);
         }
       },
+      ()=>api.programDialog(it),
     );
   };
   api.drop = (it, target) => {
@@ -231,12 +237,14 @@ export function bindEditing(state, api) {
       `<button class="dropdown-item${action === 'remove' ? ' removeAction' : ''}" data-act="${action}">${glyph(icon)} ${label}</button>`;
     menu.innerHTML = `<div class="menuTitle"><strong>${esc(it.event.title)}</strong><small>${shortDate(it.occurrenceDate)} · ${esc(it.when)}</small></div>
       ${item('edit', 'pencil-square', 'Edit event · E')}
+      ${it.program?item('program','palette','Multi-day layout &amp; days'):''}
+      ${it.program&&!it.event.info?.cancelled?item('cancelDay','calendar-minus',(it.session.dayOff?'Reinstate ':'Cancel ')+shortDate(it.occurrenceDate)+' only'):''}
       ${item('move', 'calendar-event', 'Move to another date')}
       ${item('duplicate', 'copy', 'Duplicate on a date')}
       ${item('copy', 'clipboard', 'Copy for pasting')}
       ${item('details', 'info-circle', 'View details')}
       ${item('template','collection','Save as template')}
-      ${item('cancel','calendar-x',it.cancelled?'Reinstate event':'Mark cancelled')}
+      ${item('cancel','calendar-x',it.event.info?.cancelled?'Reinstate event':it.program?'Cancel entire event':'Mark cancelled')}
       <hr>${item('add', 'plus-circle', 'Add another event · N')}
       ${item('note', 'journal-text', 'Day notes & images')}
       ${!builtin(it) ? item('private', it.event.visibility === 'private' ? 'unlock' : 'lock', it.event.visibility === 'private' ? 'Include in community copy' : 'Make private' + (moreThanOne(it) ? ' · series' : '')) : ''}
@@ -297,8 +305,7 @@ export function bindEditing(state, api) {
     if (key !== state.doc.month) await api.go(key);
     if (key !== state.doc.month) return;
     api.draft({
-      ...it.event,
-      title: it.event.title,
+      ...singleDay(it.event,it.occurrenceDate),
       id: '',
       startDate: date,
       endDate: date,

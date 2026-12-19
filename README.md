@@ -18,6 +18,14 @@ In **Export**, choose an audience, format, paper and margins. Inspect small type
 
 **Files** holds previously downloaded exports and flags changed dates. On Bluehost this archive lives in the private owner directory, with a 64 MB limit per file. The standalone edition keeps its archive in this browser. The JSON month backup excludes archived files. Downloading or copying an image does not send it to anyone.
 
+### Multi-day events
+
+Set different start and end dates for a non-recurring event. For an existing event, click or right-click the banner and choose **Multi-day layout & days**. Use **One banner** for an observance, **Daily schedule** for separate times, activities and venues, or **Numbered key** to print the program below the grid. The key numbers follow the visible events on each calendar. A color template supplies a pattern that you can change independently.
+
+Open **Day details & cancellations** to set a session’s time and venue. Blank values use the event defaults. Cancelled days stay visible. A private session hides that day’s details on the community copy while the event title and dates remain public. To hide the entire program, set the event visibility to Private. National presentation changes apply to the open month.
+
+Drag the small handle at either end of a banner to resize it within the open month. Review the dates and click **Apply dates**, or cancel. Days that stay in the range keep their details. Use the editor’s date fields to extend across months. Drag the body of the banner to move or duplicate it. Moving the whole program keeps each session on the same relative day.
+
 ### Desktop planning and release tools
 
 Use **Planning tools** for templates, the venue book, carry-forward, pasting, selecting multiple dates, weekday rules, undated events and right-click favorites. After selecting events in **Review events**, choose **Edit selected** to preview a bulk change. Drag toward the right edge to choose a date in the following month. In the event editor you can link a local preparation event to a main event and keep private references.

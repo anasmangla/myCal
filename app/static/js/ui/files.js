@@ -27,6 +27,7 @@ export async function releaseSnapshot(doc, filter, settings, brand) {
       it.cancelled,
       e.color,
       e.audience,
+      ...(it.program ? [it.program,it.keyNumber,it.detail] : []),
     ]);
   }
   for (const [day, c] of Object.entries(doc.cells)) {

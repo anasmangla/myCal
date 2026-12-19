@@ -3,7 +3,7 @@ export const ordered = (rows) =>
   Object.keys(rows)
     .sort()
     .flatMap((k) =>
-      rows[k].slice().sort((a, b) => (a.event.startTime || '').localeCompare(b.event.startTime || '')),
+      rows[k].slice().sort((a, b) => (a.session?.startTime || a.event.startTime || '').localeCompare(b.session?.startTime || b.event.startTime || '')),
     );
 export const series = (rows) =>
   [
@@ -82,8 +82,8 @@ export function checks(doc, config = {}) {
     const busy = [],
       seen = new Map();
     for (const it of items) {
-      const e = it.event;
-      if (e.info?.cancelled) continue;
+      const e = it.session ? {...it.event,...it.session} : it.event;
+      if (it.cancelled) continue;
       const k = clean(e.title) + '|' + (e.startTime || '');
       if (seen.has(k)) add('Possible duplicate', it, seen.get(k));
       seen.set(k, it);
@@ -137,16 +137,16 @@ export function checks(doc, config = {}) {
 }
 export function publicList(doc, filter) {
   const out = [];
-  for (const it of ordered(makeSchedule(doc, filter))) {
+  for (const it of ordered(makeSchedule({...doc,community:true}, filter))) {
     const e = it.event;
     if (e.visibility === 'private') continue;
     out.push({
       key: e.info?.origin || it.seriesKey,
       day: it.occurrenceDate,
-      title: e.title,
+      title: it.session?.title || e.title,
       when: it.when,
-      place: e.location || '',
-      cancelled: !!e.info?.cancelled,
+      place: it.session?.location || e.location || '',
+      cancelled: !!it.cancelled,
     });
   }
   return out;

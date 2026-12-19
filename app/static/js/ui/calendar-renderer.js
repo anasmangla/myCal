@@ -1,3 +1,4 @@
+import {dailyChip,hasSession} from './program-view.js';
 import {enableEventDrag} from './drag.js';
 import { buildMonthGrid, isoDate } from '../utils/dates.js';
 import { WEEKDAY_NAMES } from '../core/constants.js';
@@ -219,17 +220,6 @@ export function renderCalendar({
   const visibleEnd = `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
 
   const events=state.rows;
-  for(const week of grid){
-    const days=week.map(isoDate);
-    for(const [i,day] of days.entries())for(const item of events[day]||[]){
-      if(!isBar(item))continue;
-      const adjacent=index=>events[days[index]]?.some(v=>v.seriesKey===item.seriesKey);
-      if(!adjacent(i-1)&&!adjacent(i+1)){
-        item.singleSegment=true;
-        item.displayText=(item.dayNumber>1?'← ':'')+item.displayText+(item.dayNumber<item.seriesSpanDays?' →':'');
-      }
-    }
-  }
   state.dateNotes={};
   const current=today();
   const hiddenHolidayDates = new Set(state.doc.settings?.hiddenMeta?.holidays || []);
@@ -445,11 +435,11 @@ export function renderCalendar({
 
       const list = cell.querySelector('.event-list');
       (events[key] || []).forEach((item) => {
-        if (isBar(item)) return;
+        if (isBar(item)&&!hasSession(item)) return;
         const chip = document.createElement('button');
         chip.type='button';
         chip.className='event-chip'+(item.isUsaJamaat?' usa-jamaat-chip':'');
-        decorate(chip,item);
+        if(item.program)dailyChip(chip,item);else decorate(chip,item);
         chip.onclick=event=>{event.stopPropagation();onInspect(item)};
         chip.ondblclick=event=>event.stopPropagation();
         chip.addEventListener('contextmenu', (event) => {
@@ -517,5 +507,5 @@ export function renderCalendar({
       monthGrid.appendChild(cell);
     });
   });
-  paintBars(grid,events,onInspect,onEventContext,onMoveEvent);
+  paintBars(grid,events,onInspect,onEventContext,onMoveEvent,!state.doc.settings.approved);
 }

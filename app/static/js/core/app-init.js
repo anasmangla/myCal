@@ -1,3 +1,5 @@
+import {fitBands} from '../ui/program-view.js';
+import {singleDay,sliceInfo} from '../features/program.js';
 import {nationalFields,inherited} from '../features/planning.js';
 import {hosted,startCloud} from '../storage/cloud.js';
 import {originalMonths} from '../storage/indexeddb.js';
@@ -281,6 +283,7 @@ function applyCalendarAutoFit() {
     weekdayHeader.style.gridTemplateColumns = columnTemplate;
   }
 
+  fitBands(monthGrid,true);
   const rowNeeds = Array.from({ length: Math.ceil(cells.length / 7) }, () => 0);
   cells.forEach((cell, index) => {
     const rowIndex = Math.floor(index / 7);
@@ -295,6 +298,7 @@ function applyCalendarAutoFit() {
     if (monthGrid.scrollHeight > availableHeight + 1) monthGrid.style.gridTemplateRows = rowTemplate;
   }
 
+  fitBands(monthGrid);
   const overflowDates = [];
   cells.forEach((cell) => {
     if (!cellStillOverflows(cell)) return;
@@ -330,7 +334,7 @@ function supportsScopedAction(event, occurrenceDate) {
 
 function buildSingleOccurrenceDraft(event, occurrenceDate) {
   return normalizeEvent({
-    ...event,
+    ...singleDay(event,occurrenceDate),
     id: '',
     startDate: occurrenceDate,
     endDate: occurrenceDate,
@@ -832,7 +836,7 @@ function usaJamaatOverrideDraft({ occurrenceDate, seriesKey, occurrenceKey, scop
     ? (source.endDate > end ? end : source.endDate)
     : occurrenceDate;
   return {
-    info:{...appState.doc.settings.presentation?.[seriesKey],national:seriesKey,base:nationalFields(source),origin:seriesKey},
+    info:{...sliceInfo({...source,info:appState.doc.settings.presentation?.[seriesKey]},startDate,endDate),national:seriesKey,base:nationalFields(source),origin:seriesKey},
     title: source?.title || 'USA Jamaat event',
     startDate,
     endDate,
@@ -935,7 +939,7 @@ function moveEvent(eventId, targetDate, anchorDate, moveMode) {
         return;
       }
       const standalone = normalizeEvent({
-        ...existing,
+        ...singleDay(existing,anchorDate),
         id: uuid(),
         startDate: targetDate,
         endDate: targetDate,
@@ -999,7 +1003,7 @@ function labelsForSegment(event, segmentStart, segmentEnd) {
 
 function eventSegment(event, segmentStart, segmentEnd, id = event.id) {
   return {
-    ...event,
+    ...(segmentStart===segmentEnd?singleDay(event,segmentStart):{...event,info:sliceInfo(event,segmentStart,segmentEnd)}),
     id,
     startDate: segmentStart,
     endDate: segmentEnd,
@@ -1155,7 +1159,7 @@ function openEventModal(payload) {
   el('deleteEventBtn').textContent=supportsScopedAction(sourceEvent,occurrenceDate)?'Delete entire series':'Delete event';
   api.eventExtras(modalEvent,payload.copy);
   el('eventForm').dataset.park=payload.parkId||'';
-  api.startDrawer?.(sourceEvent,occurrenceDate,payload);eventModal.show();
+  api.startDrawer?.(sourceEvent,occurrenceDate,payload);api.startProgram(modalEvent,occurrenceDate);eventModal.show();
 }
 
 function monthBoundsIso() {
@@ -1248,6 +1252,7 @@ async function go(key){
 
 function snapshot(doc,filter=appState.filter){
   const body=el('calendarBody'),original=Array.from(body.childNodes);
+  const key=body.parentElement.querySelector('.programKey');key?.remove();
   const style=body.style.cssText, header=el('weekdayHeader').style.cssText;
   const wrapper=el('sheetPreviewWrapper'),hidden=wrapper.hidden;
   const warning=el('calendarFitWarning'),message=warning.textContent;
@@ -1270,6 +1275,7 @@ function snapshot(doc,filter=appState.filter){
     return sheet;
   }finally{
     el('calendarSheet').classList.remove('sizing');
+    body.parentElement.querySelector('.programKey')?.remove();if(key)body.after(key);
     wrapper.hidden=hidden;body.replaceChildren(...original);body.style.cssText=style;
     el('weekdayHeader').style.cssText=header;
     setCalendarFitWarning(message);
@@ -1286,14 +1292,22 @@ const api={
   editNotes:e=>(e?.notes||'').split('\n').filter(line=>!e.source||line!==e.timeLabel&&!line.startsWith('Venue:')).join('\n'),
   original(it,scope){
     if(it.event.league)return {...it.event,id:'',info:{...it.event.info,origin:it.seriesKey},builtinOverride:{sourceType:'sports',hideKey:it.occurrenceKey,hideType:'personal',message:'Your edit replaces the game in this month only.'}};
-    return usaJamaatOverrideDraft({...it,scope});
+    const draft=usaJamaatOverrideDraft({...it,scope});
+    if(scope==='single' && it.program){
+      const d=singleDay(it.event,it.occurrenceDate);
+      Object.assign(draft,{title:d.title,startTime:d.startTime,endTime:d.endTime,location:d.location,visibility:d.visibility,allDay:d.allDay});
+      delete draft.info.program;
+      if(d.info?.cancelled)draft.info.cancelled=true;
+    }
+    return draft;
   },
   edit(it,scope){
     if(it.isUsaJamaat||it.event.league)return openBuiltinOverrideEditor(api.original(it,scope));
     openEventModal({eventId:it.sourceEventId,occurrenceDate:it.occurrenceDate,scope});
   },
   copyDrop(it,target,scope){
-    const src=it.isUsaJamaat||it.event.league?api.original(it,scope):it.event;
+    const source=it.isUsaJamaat||it.event.league?api.original(it,scope):it.event;
+    const src=scope==='all'?source:singleDay(source,it.occurrenceDate);
     const shift=getSpanDays(it.occurrenceDate,target)-1;
     const whole=scope==='all';
     const startDate=whole?shiftIsoDate(src.startDate,shift):target;
@@ -1379,9 +1393,14 @@ function bindMainUI() {
     const isBuiltinOverride = Boolean(builtinOverride.sourceType && builtinOverride.hideType && builtinOverride.hideKey);
     const original=appState.doc.events.find(e=>e.id===el('eventId').value);
     if(!api.editable())return;
+    const {program,labels,error}=api.readProgram();
+    if(error)return invalid(error);
+    const info=api.readExtras();
+    if(program)info.program=program;
+    else delete info.program;
     const payload = normalizeEvent({
-      info:api.readExtras(),
-      labels:original?.title===el('title').value.trim()?original.labels:{},
+      info,
+      labels:labels??(original?.title===el('title').value.trim()?original.labels:{}),
       id: document.getElementById('eventId').value || uuid(),
       title: document.getElementById('title').value.trim(),
       startDate: document.getElementById('startDate').value,

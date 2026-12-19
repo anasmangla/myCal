@@ -46,6 +46,7 @@ export const entryStamp = (e) =>
         e.info?.room,
         e.info?.before,
         e.info?.after,
+        ...(e.info?.program?[e.info.program.days]:[]),
       ]
     : [];
 export function openIssues(doc, config) {
@@ -62,7 +63,7 @@ export function openIssues(doc, config) {
         config.travel,
       ]);
       const group =
-        parked || [it, other].some((x) => x?.event.visibility === 'private')
+        parked || [it, other].some((x) => x?.session?.private || x?.event.visibility === 'private')
           ? 'Private reminders'
           : /overlap|duplicate/i.test(reason)
             ? 'Conflicts'
@@ -80,7 +81,7 @@ export function visibilityReport(doc, filter) {
   const chosen = new Set(ordered(makeSchedule(doc, filter)).map((i) => i.occurrenceKey));
   for (const row of ordered(makeSchedule(full))) {
     const group =
-      row.event.visibility === 'private'
+      row.session?.private || row.event.visibility === 'private'
         ? 'Private'
         : !visible.has(row.occurrenceKey)
           ? 'Hidden'
@@ -92,13 +93,13 @@ export function visibilityReport(doc, filter) {
   return out;
 }
 export function shiftClashes(rows, item, target, config) {
-  const start = minutes(item.event?.startTime);
+  const start = minutes(item.session?.startTime || item.event?.startTime);
   if (start === null) return [];
-  const end = minutes(item.event.endTime) ?? start + 60;
+  const end = minutes(item.session?.endTime ?? item.event.endTime) ?? start + 60;
   return (rows[target] || []).filter((it) => {
-    if (it.seriesKey === item.seriesKey || it.cancelled || !it.event.startTime) return false;
-    const from = minutes(it.event.startTime),
-      until = minutes(it.event.endTime) ?? from + 60;
+    if (it.seriesKey === item.seriesKey || it.cancelled || !(it.session?.startTime||it.event.startTime)) return false;
+    const from = minutes(it.session?.startTime||it.event.startTime),
+      until = minutes(it.session?.endTime ?? it.event.endTime) ?? from + 60;
     const before = (e) => Number(e.info?.before ?? config.before ?? 0),
       after = (e) => Number(e.info?.after ?? config.after ?? 0);
     return (

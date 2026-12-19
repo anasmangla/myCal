@@ -1,3 +1,4 @@
+import {fitBands} from './program-view.js';
 function proofChecks(sheet) {
   const rects = {},
     low = new Set(),
@@ -20,7 +21,7 @@ function proofChecks(sheet) {
       return sum + [0.2126, 0.7152, 0.0722][i] * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
     }, 0);
   for (const label of sheet.querySelectorAll(
-    '.event-chip,.weekband,.day-number,.cell-note-preview,.cancelTag,.stamp,.legend span,.urdu',
+    '.event-chip,.weekband,.keyTitle,.keyItem,.day-number,.cell-note-preview,.cancelTag,.stamp,.legend span,.urdu',
   )) {
     if (!label.textContent.trim()) continue;
     let bg = [255, 255, 255],
@@ -57,6 +58,7 @@ function sheetHolder(node, options) {
     grid.style.gridTemplateRows = options.heights.map((n) => 'minmax(0,' + n + 'fr)').join(' ');
   holder.append(sheet);
   document.body.append(holder);
+  fitBands(grid, !!options.heights?.length);
   return { holder, sheet };
 }
 function layoutMetrics(sheet, options) {
@@ -88,7 +90,7 @@ function layoutMetrics(sheet, options) {
       clipped.add(c.dataset.date);
   }
   for (const n of sheet.querySelectorAll(
-    '.event-chip,.weekband,.cell-note-preview,.sheet-logo,.calendar-title-editor h2,.branchName,.branchContact,.legend,.stamp,.cell-image-strip',
+    '.event-chip,.weekband,.keyTitle,.keyItem,.cell-note-preview,.sheet-logo,.calendar-title-editor h2,.branchName,.branchContact,.legend,.stamp,.cell-image-strip',
   )) {
     const b = n.getBoundingClientRect();
     if (!b.width || !b.height) continue;
@@ -101,6 +103,11 @@ function layoutMetrics(sheet, options) {
       min = Math.min(pt, min);
       if (pt + 0.01 < limit) lowText.push({ label, day, pt });
       targets.push({ ...rect, key, day, label, tiny: pt + 0.01 < limit });
+    }
+    if(day&&b.bottom>bounds.bottom+1)clipped.add(day);
+    if(n.classList.contains('programBand')&&day){
+      const cell=cells.find(c=>c.dataset.date===day);
+      if(cell&&b.bottom>cell.getBoundingClientRect().bottom+1)clipped.add(day);
     }
     if (day && (n.scrollHeight > n.clientHeight + 3 || n.scrollWidth > n.clientWidth + 3)) clipped.add(day);
     if (
@@ -135,6 +142,7 @@ export async function captureSheet(node, scale = 3, gray = false, options = {}) 
     const { default: html2canvas } = await import('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/+esm');
     await document.fonts.ready;
     await Promise.all([...sheet.querySelectorAll('img')].map((img) => img.decode()));
+    fitBands(sheet.querySelector('.month-grid'),!!options.heights?.length);
     const checks = { ...proofChecks(sheet), ...layoutMetrics(sheet, options) };
     let canvas = await html2canvas(sheet, {
       backgroundColor: '#fff',
