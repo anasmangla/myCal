@@ -32,9 +32,11 @@ function storeJSON(string $name, $data): void {
 function monthKey($month): bool {
     return is_string($month) && preg_match('/^[1-9][0-9]{3}-(0[1-9]|1[012])$/D', $month) === 1;
 }
-function newPassword($password): string {
-    if (!is_string($password) || strlen($password)<14 || strlen($password)>72 || strpos($password,"\0")!==false)
-        reject('Use a passphrase of 14 to 72 bytes.');
+function newPassword($password, bool $initial): string {
+    // Only the holder of the one-use provisioning code can choose an initial PIN.
+    $pin = $initial && is_string($password) && preg_match('/^[0-9]{4}$/D', $password);
+    if (!is_string($password) || (!$pin && strlen($password)<15) || strlen($password)>72 || strpos($password,"\0")!==false)
+        reject('Use a passphrase of 15 to 72 bytes.');
     return password_hash($password, PASSWORD_BCRYPT, ['cost'=>12]);
 }
 function signIn($owner): void {
@@ -90,20 +92,25 @@ if (in_array($action,['activate','login','password'],true)) {
     if ($action==='activate' && $owner) reject('Already set up. Sign in instead.',409);
     $throttle = $dir.'/attempts.json';
     $ip = hash('sha256', $_SERVER['REMOTE_ADDR']);
-    $attempts = array_values(array_filter(readJSON($throttle,[]),function($item){return $item->at>time()-600;}));
+    $attempts = array_values(array_filter(readJSON($throttle,[]),function($item){return $item->at>time()-900;}));
     $mine = array_filter($attempts,function($item)use($ip){return $item->ip===$ip;});
-    if (count($mine)>=8 || count($attempts)>=60) reject('Too many attempts. Wait ten minutes and try again.',429);
+    if (count($mine)>=5 || count($attempts)>=10) reject('Too many attempts. Wait fifteen minutes and try again.',429);
+    $name = is_string($input->username??null) ? trim($input->username) : '';
     $ok = $action==='activate'
         ? is_string($input->code??null) && hash_equals(trim(file_get_contents($activation)),hash('sha256',trim($input->code)))
-        : validPassword($input->password??null,$owner);
+        : validPassword($input->password??null,$owner) && ($action==='password' ||
+            ($name!=='' && hash_equals($owner->username??'', $name)));
     if (!$ok) {
         $attempts[] = ['ip'=>$ip, 'at'=>time()];
         storeJSON($throttle,$attempts);
-        reject($action==='activate'?'Check the one-time setup code.':'Check the calendar password.',401);
+        reject($action==='activate'?'Check the one-time setup code.':'Check the username and password.',401);
     }
+    if ($action==='activate' && !preg_match('/^[A-Za-z0-9._-]{3,48}$/D',$name))
+        reject('Use 3 to 48 letters, digits, dots, hyphens or underscores for the username.');
     if (!$hasCookie && !session_start()) reject('Please enable cookies to sign in.',503);
     if ($action!=='login') {
-        $owner = (object)['hash'=>newPassword($input->newPassword??null),'epoch'=>bin2hex(random_bytes(24))];
+        $owner = (object)['username'=>$action==='activate'?$name:$owner->username,
+            'hash'=>newPassword($input->newPassword??null,$action==='activate'),'epoch'=>bin2hex(random_bytes(24))];
         storeJSON($account,$owner);
         if ($action==='activate') @unlink($activation);
     }
@@ -123,7 +130,7 @@ function record($key) {
 }
 if ($action==='check') reply(['changes'=>$book->changes]);
 if ($action==='open') {
-    $summary = ['changes'=>$book->changes,'prefs'=>$book->prefs,'prefRev'=>$book->prefRev,'months'=>(object)[]];
+    $summary = ['username'=>$owner->username,'changes'=>$book->changes,'prefs'=>$book->prefs,'prefRev'=>$book->prefRev,'months'=>(object)[]];
     foreach ($book->months as $key=>$versions) {
         if (($input->known->$key??'')===$versions[0]) continue;
         $summary['months']->$key = ['revision'=>$versions[0],'doc'=>record($versions[0])->snapshot];

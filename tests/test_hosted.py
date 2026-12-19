@@ -69,11 +69,14 @@ class OwnerCalendar(unittest.TestCase):
         self.call("save", 401)
         self.call("status", 403, origin="https://example.org")
         self.call("activate", 401, code="wrong", newPassword=self.password)
-        self.call("activate", code=self.code, newPassword=self.password)
+        self.call("activate", 400, code=self.code, newPassword=self.password)
+        self.call("activate", code=self.code, username="test.owner", newPassword=self.password)
         first = self.client
         self.client = self.browser()
         self.call("activate", 409, code=self.code, newPassword=self.password)
-        self.call("login", password=self.password)
+        self.call("login", 401, password=self.password)
+        self.call("login", 401, username="other", password=self.password)
+        self.call("login", username="test.owner", password=self.password)
         key = "2027-01"
         doc = dict(month=key, docId="test", title="January", events=[], cells={},
                    settings={}, attachments={}, updatedAt="2027-01-01")
@@ -87,9 +90,23 @@ class OwnerCalendar(unittest.TestCase):
         args["docs"][0]["base"] = result["revisions"][key]
         self.call("save", **args)
         self.assertEqual(len(self.call("history", month=key)["rows"]), 2)
-        self.call("password", password=self.password, newPassword=secrets.token_hex(16))
+        updated = secrets.token_hex(16)
+        self.call("password", password=self.password, newPassword=updated)
         self.call("logout")
         self.call("history", 401, month=key)
+        self.call("login", username="test.owner", password=updated)
+        self.assertEqual(self.call("open")["username"], "test.owner")
+
+    def test_single_use_pin_provisioning(self):
+        pin = str(1000 + secrets.randbelow(9000))
+        self.call("activate", code=self.code, username="test.owner", newPassword=pin)
+        self.call("logout")
+        self.call("login", username="test.owner", password=pin)
+        self.call("password", 400, password=pin, newPassword=pin)
+        self.call("logout")
+        for _ in range(5):
+            self.call("login", 401, username="wrong", password=pin)
+        self.call("login", 429, username="test.owner", password=pin)
 
 
 if __name__ == "__main__":

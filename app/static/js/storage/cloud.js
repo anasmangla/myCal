@@ -164,12 +164,17 @@ async function finish() {
 }
 function showAccount() {
   if (locked) return;
+  byId('signedAccount').textContent =
+    byId('ownerName').dataset.account +
+    ' · ' +
+    months.size +
+    (months.size === 1 ? ' calendar month' : ' calendar months');
   const dlg = byId('cloudAccount');
   byId('cloudSummary').textContent = problem
     ? byId('cloudMessage').textContent
     : unsent()
       ? 'Saving changes…'
-      : 'Calendar saved on Bluehost. Your password is required on each device.';
+      : 'Saved on Bluehost. Sign in with the same username and password on your other computers.';
   byId('serverReload').hidden = problem?.status !== 409;
   byId('retryCloud').hidden = !problem || problem.status === 409;
   byId('saveUnsent').hidden = !unsent();
@@ -193,6 +198,7 @@ async function readServer(initial = false) {
     return;
   }
   preferences = data.prefs;
+  byId('ownerName').dataset.account = data.username;
   prefRev = data.prefRev;
   changes = data.changes;
   for (const [key, item] of Object.entries(data.months)) {
@@ -238,10 +244,12 @@ function gate() {
     <h1 id="signTitle">Opening your calendar…</h1>
     <p id="signInfo"></p>
     <form id="ownerForm" hidden>
+      <label>Username<input id="ownerName" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="48"></label>
       <label id="codeRow">One-time setup code<input name="code" id="ownerCode" type="password" autocomplete="one-time-code"></label>
+      <div id="codeFileRow"><input id="codeFile" aria-label="Load setup code" type="file" accept=".txt" hidden><button type="button" id="readCode">Load setup code from file</button></div>
       <label id="passRow">Calendar password<input name="password" id="ownerPass" type="password" autocomplete="current-password"></label>
-      <div id="setupRows"><label>Choose a password<input id="ownerNew" type="password" autocomplete="new-password" minlength="14" maxlength="72"></label>
-      <small>Use at least 14 characters. Save it in your password manager.</small>
+      <div id="setupRows"><label>Choose a password<input id="ownerNew" type="password" autocomplete="new-password" minlength="4" maxlength="72"></label>
+      <small>A unique passphrase of 15 or more characters is recommended.</small>
       <label>Confirm password<input id="ownerConfirm" type="password" autocomplete="new-password"></label>
       <label id="bringRow" class="checkLine" hidden><input type="checkbox" id="bringLocal" checked><span id="bringLabel"></span></label></div>
       <button class="primary" id="signButton" type="submit">Sign in</button>
@@ -250,13 +258,14 @@ function gate() {
   </dialog>
   <dialog id="cloudAccount" class="cloudDialog" aria-labelledby="accountTitle">
     <button id="closeAccount" class="btn-close float-end" aria-label="Close account"></button>
-    <h2 id="accountTitle">Your calendar</h2><p id="cloudSummary"></p>
+    <h2 id="accountTitle">Your calendar</h2><strong id="signedAccount"></strong><p id="cloudSummary"></p>
     <div class="panelActions"><button id="retryCloud">Retry save</button><button id="saveUnsent">Download my copy</button><button id="serverReload">Open newer copy</button></div>
     <p id="accountStatus" role="status"></p>
     <button id="oldMonths">Bring in months from this browser</button>
     <details><summary>Change password</summary>
        <form id="changePass"><label>Current password<input id="currentPass" type="password" required autocomplete="current-password"></label>
-       <label>New password<input id="newPass" type="password" required minlength="14" maxlength="72" autocomplete="new-password"></label>
+       <label>New password<input id="newPass" type="password" required minlength="15" maxlength="72" autocomplete="new-password"></label>
+       <small>Choose a passphrase of at least 15 characters.</small>
        <label>Confirm new password<input id="confirmPass" type="password" required autocomplete="new-password"></label>
        <small>Changing it signs out your other devices.</small><button class="primary">Update password</button></form>
     </details>
@@ -270,6 +279,20 @@ function gate() {
       `<div id="cloudNotice" hidden role="alert" class="no-print"><span id="cloudMessage"></span> <button id="solveCloud">Review</button></div>`,
     );
   byId('lastSavedText').onclick = showAccount;
+  byId('readCode').onclick = () => byId('codeFile').click();
+  byId('codeFile').onchange = async (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    const value = file.size <= 512 ? (await file.text()).trim() : '';
+    event.target.value = '';
+    if (!/^[A-Za-z0-9_-]{32}$/.test(value)) {
+      byId('signError').textContent = 'Select the original setup code text file.';
+      return;
+    }
+    byId('signError').textContent = '';
+    byId('ownerCode').value = value;
+    byId('readCode').textContent = 'Setup code loaded';
+  };
   byId('solveCloud').onclick = showAccount;
   byId('retryCloud').onclick = () => {
     byId('cloudAccount').close();
@@ -349,11 +372,11 @@ async function login(setup, expired = false) {
   if (!box.open) box.showModal();
   byId('signTitle').textContent = setup ? 'Set up your calendar' : expired ? 'Sign in again' : 'Welcome back';
   byId('signInfo').textContent = setup
-    ? 'Use your private setup code once. After that, sign in with just your password.'
+    ? 'Enter your one-time code and choose the username and password for your calendar.'
     : expired
       ? 'Your edits are waiting in this tab. Sign in to finish saving.'
-      : 'Sign in to edit your calendar on any device.';
-  byId('setupRows').hidden = byId('codeRow').hidden = !setup;
+      : 'Sign in to open the calendar saved on Bluehost.';
+  byId('setupRows').hidden = byId('codeRow').hidden = byId('codeFileRow').hidden = !setup;
   byId('passRow').hidden = setup;
   for (const id of ['ownerCode', 'ownerNew', 'ownerConfirm']) byId(id).required = setup;
   byId('ownerPass').required = !setup;
@@ -369,11 +392,12 @@ async function login(setup, expired = false) {
   }
   byId('signError').textContent = '';
   form.hidden = false;
-  byId(setup ? 'ownerCode' : 'ownerPass').focus();
+  byId('ownerName').focus();
   return new Promise((resolve) => {
     form.onsubmit = async (e) => {
       e.preventDefault();
-      const password = byId('ownerPass').value,
+      const username = byId('ownerName').value.trim(),
+        password = byId('ownerPass').value,
         newPassword = byId('ownerNew').value;
       const msg = byId('signError');
       if (setup && newPassword !== byId('ownerConfirm').value) {
@@ -385,7 +409,7 @@ async function login(setup, expired = false) {
       try {
         await request(
           setup ? 'activate' : 'login',
-          setup ? { code: byId('ownerCode').value, newPassword } : { password },
+          setup ? { username, code: byId('ownerCode').value, newPassword } : { username, password },
         );
         const bring = setup && byId('bringLocal').checked ? local : [];
         local = [];
