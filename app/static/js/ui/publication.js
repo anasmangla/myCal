@@ -50,7 +50,10 @@ function paperCopy(root) {
   paper.replaceChildren(...Array.from(root.children, (n) => n.cloneNode(true)));
 }
 export function bindPublication(state, api) {
-  const subscription = new URL('calendar.ics', document.baseURI).href;
+  // Calendar clients cannot complete the browser challenge on the Anasonix domain.
+  const subscription = /^(www\.)?anasonix\.com$/i.test(location.hostname)
+    ? 'https://anasmangla.github.io/myCal/calendar.ics'
+    : new URL('calendar.ics', document.baseURI).href;
   el('subscribeBtn').onclick = () => {
     panel(
       'Follow the public schedule',

@@ -8,7 +8,7 @@ Use **Export â†’ Back up all months** in the original browser, then **Settings â
 
 All times use America/New_York. Team switches start off. Enabling one requests its season schedule from ESPN. The browser keeps a local cache and uses `data/buffalo-games.js` as a fallback. Games without a confirmed date and time stay in the schedule notice. The public feed includes the 2027 national schedule and 2026 Buffalo classes plus no-class notices. Only national classes appear in 2027. Personal entries, sports and National Amila meetings are excluded.
 
-When updating the schedule, keep event IDs stable, update the revision in `scripts/publish-calendar.mjs`, then regenerate and check the subscription file before deployment.
+The Anasonix site uses the GitHub Pages copy of `calendar.ics` for subscriptions so calendar clients can refresh without a Cloudflare browser challenge. Publish the same feed on both hosts. When updating the schedule, keep event IDs stable, update the revision in `scripts/publish-calendar.mjs`, then regenerate and check the subscription file before deployment.
 
 ```sh
 node --experimental-default-type=module scripts/publish-calendar.mjs
