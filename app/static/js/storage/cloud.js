@@ -22,7 +22,7 @@ let inFlight,
 let localReader, accountChannel, page, api, flushing;
 const unsent = () => dirty.size || prefDirty || packet || inFlight;
 const loginError = 'Could not connect to Bluehost. Check your connection and retry.';
-async function request(action, body = {}) {
+export async function request(action, body = {}) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 35000);
   try {

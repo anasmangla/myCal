@@ -533,7 +533,7 @@ function rerender() {
   document.getElementById('usaJamaatToggle').checked = appState.doc.settings.showUsaJamaat !== false;
   renderCalendar({
     state: appState,
-    onDay: api.day, onInspect: api.inspect,
+    onDay: api.day, onInspect: api.openFromGrid||api.inspect,
     audienceColors: mergedAudienceColors(),
     onSelectDate: ({ date, inMonth }) => {
       appState.activeDate = date;
@@ -1113,6 +1113,12 @@ function openEventModal(payload) {
   if (sourceEvent.id && supportsScopedAction(sourceEvent, occurrenceDate)) {
     const editMode = payload.scope||'all';
     if (!editMode) return;
+    if(editMode==='future'){
+      modalEvent={...sourceEvent,id:'',startDate:occurrenceDate};
+      el('editScopeMode').value='future';el('editSourceEventId').value=sourceEvent.id;
+      el('editOccurrenceDate').value=occurrenceDate;
+      setEventScopeBanner('This and future dates from '+formatMonthDate(occurrenceDate)+'. Earlier dates stay unchanged.');
+    }
     if (editMode === 'single') {
       modalEvent = buildSingleOccurrenceDraft(sourceEvent, occurrenceDate);
       document.getElementById('editScopeMode').value = 'single';
@@ -1149,7 +1155,7 @@ function openEventModal(payload) {
   el('deleteEventBtn').textContent=supportsScopedAction(sourceEvent,occurrenceDate)?'Delete entire series':'Delete event';
   api.eventExtras(modalEvent,payload.copy);
   el('eventForm').dataset.park=payload.parkId||'';
-  eventModal.show();
+  api.startDrawer?.(sourceEvent,occurrenceDate,payload);eventModal.show();
 }
 
 function monthBoundsIso() {
@@ -1222,6 +1228,7 @@ async function loadOrCreateDoc(year,month) {
 }
 let navId=0;
 async function go(key){
+  api.exitDesk?.();
   const id=++navId;
   const [year,month]=key.split('-').map(Number);
   try{
@@ -1239,14 +1246,14 @@ async function go(key){
   }catch(err){el('monthYearSelect').value=appState.doc.month;flash('Could not open month. Check your save status and retry.','danger');console.error(err)}
 }
 
-function snapshot(doc){
+function snapshot(doc,filter=appState.filter){
   const body=el('calendarBody'),original=Array.from(body.childNodes);
   const style=body.style.cssText, header=el('weekdayHeader').style.cssText;
   const wrapper=el('sheetPreviewWrapper'),hidden=wrapper.hidden;
   const warning=el('calendarFitWarning'),message=warning.textContent;
   wrapper.hidden=false;
   el('calendarSheet').classList.add('sizing');
-  const state={...appState,doc,rows:makeSchedule(doc,appState.filter),editingCell:null,activeDate:null};
+  const state={...appState,doc,filter,rows:makeSchedule(doc,filter),editingCell:null,activeDate:null};
   try{
     renderCalendar({state,audienceColors:mergedAudienceColors()});
     applyCalendarAutoFit();
@@ -1257,6 +1264,8 @@ function snapshot(doc){
     sheet.removeAttribute('id');
     sheet.classList.remove('sizing');
     sheet.classList.add('copy');api.brandSheet?.(sheet);
+    const filterLabel=sheet.querySelector('.legend span:last-child');
+    if(filterLabel)filterLabel.textContent=filter==='All'?'':filter;
     sheet.inert=true;
     return sheet;
   }finally{
@@ -1394,7 +1403,15 @@ function bindMainUI() {
       if(!payload.recurrenceWeekdays.some(d=>(Number(d)-startDay+7)%7<getSpanDays(payload.startDate,payload.endDate)))
         return invalid('Select a weekday inside this date range or extend the end date.');
     }
-    if (editScopeMode === 'single' && sourceEventId && occurrenceDate) {
+    if(editScopeMode==='future'){
+      const earlier=appState.doc.events.find(e=>e.id===sourceEventId);
+      if(!earlier||payload.startDate<occurrenceDate)return invalid('Choose a start on or after the selected date.');
+      if(earlier.startDate>=occurrenceDate)Object.assign(earlier,payload,{id:earlier.id});
+      else {
+        earlier.endDate=shiftIsoDate(occurrenceDate,-1);
+        appState.doc.events.push({...payload,id:uuid()});
+      }
+    } else if (editScopeMode === 'single' && sourceEventId && occurrenceDate) {
       const sourceEvent = appState.doc.events.find((item) => item.id === sourceEventId);
       if (!sourceEvent || !eventOccursOnDate(sourceEvent, occurrenceDate)) {
         flash('The selected event date could not be edited.', 'danger');
@@ -1421,8 +1438,11 @@ function bindMainUI() {
     if(trayId)appState.doc.unscheduled=appState.doc.unscheduled.filter(e=>e.id!==trayId);
     schedulePersist(appState.doc, isBuiltinOverride ? 'event-builtin-override' : 'event', setLastSaved);
     resetEventScopeState();
+    const more=event.submitter===el('saveMore')||el('eventForm').dataset.again==='yes';
+    el('eventForm').dataset.saved='true';
     eventModal.hide();
     rerender();
+    if(more)queueMicrotask(()=>openEventModal({startDate:payload.startDate,endDate:payload.startDate,location:el('sameVenue').checked?payload.location:'',visibility:payload.visibility}));
     if(!Object.values(appState.rows).flat().some(it=>it.event.id===payload.id)&&appState.filter!=='All'&&!isBuiltinOverride&&editScopeMode!=='single')
       flash('Event saved outside the current audience. Select All audiences to see it.', 'warning');
   });
@@ -1659,7 +1679,7 @@ export async function initStaticApp() {
   appState.doc = await loadOrCreateDoc(appState.view.year, appState.view.month);
   appState.doc.settings.theme = { ...defaultThemeSettings, ...(appState.doc.settings.theme || {}) };
   applyThemeSettings();
-  eventModal = new bootstrap.Modal(document.getElementById('eventModal'));
+  eventModal = new bootstrap.Modal(document.getElementById('eventModal'),{backdrop:'static'});
   setup(api);
   remember();
   bindMainUI();

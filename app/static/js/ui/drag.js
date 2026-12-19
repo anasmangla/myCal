@@ -10,9 +10,10 @@ function highlight(x, y) {
     target = dest;
     target?.classList.add('eventTarget');
   }
+  active?.preview?.(dest,x,y);
 }
 function reset() {
-  active = null;
+  active?.preview?.(null);active = null;
   target?.classList.remove('eventTarget');
   target = null;
   document.body.classList.remove('draggingEvent','draggingTray');
@@ -29,7 +30,7 @@ export function enableEventDrag(button, itemAt, drop) {
   button.classList.add('draggableEvent');
   const start = (item) => {
     reset();
-    active = { item, drop };
+    active = { item, drop,preview:(dest,x,y)=>document.dispatchEvent(new CustomEvent('datepreview',{detail:{item,dest,x,y}})) };
     document.body.classList.add('draggingEvent');if(item.parked)document.body.classList.add('draggingTray');
   };
   button.ondragstart = (e) => {

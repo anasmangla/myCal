@@ -1,3 +1,4 @@
+import {bindDesk} from '../ui/desk.js';
 import {bindStudio} from '../ui/studio.js';
 import {readPreference,savePreference} from '../storage/cloud.js';
 import { bindEditing } from '../ui/editing.js';
@@ -99,7 +100,7 @@ export function setup(api) {
   api.notice = notify;
   bindEditing(state, api);
   bindRecovery(state, api);
-  bindPublication(state, api);bindStudio(state,api);
+  bindPublication(state, api);bindStudio(state,api);bindDesk(state,api);
   el('closeSide').onclick = () => el('sidePanel').classList.add('d-none');
   el('dismissUndo').onclick = () => (el('undoBanner').hidden = true);
   const step = (redo) => {

@@ -1910,3 +1910,706 @@ button:disabled:not(#lastSavedText) {
   background: var(--sea);
   color: white;
 }
+
+/* Desktop editing, checks and publication */
+:root {
+  --drawer: max(430px, 33vw);
+}
+.flowNav,
+.moreEntry,
+#durationTools,
+.checkButtons,
+.proofHead,
+.presetLine,
+.singleFiles,
+.editionHead,
+.tableFoot,
+.deskHeading,
+.proofOptions,
+.paperFields,
+#contextTools:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.flowNav {
+  border: 1px solid #d3e1e4;
+  border-radius: 10px;
+  background: #e6edef;
+  padding: 4px;
+  gap: 3px;
+}
+.flowNav button,
+#contextTools button,
+#durationTools button,
+.moreEntry button,
+#drawerDetails,
+#checkDesk button,
+.renameMonth {
+  border: 1px solid var(--edge);
+  background: white;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 13px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  white-space: nowrap;
+}
+.flowNav button {
+  font-size: 14px;
+  padding: 7px 16px;
+  background: transparent;
+  border-color: transparent;
+}
+.flowNav button[aria-pressed='true'] {
+  color: var(--sea);
+  background: white;
+  box-shadow: 0 1px 4px #18374817;
+  border: 1px solid #c7dcd9;
+}
+.flowNav i {
+  margin-right: 4px;
+}
+#checkBadge {
+  display: inline-block;
+  border-radius: 10px;
+  color: #914714;
+  background: #ffe6bc;
+  padding: 0 6px;
+  font-size: 12px;
+}
+.flowNav button:hover,
+#contextTools button:hover,
+#checkDesk button:hover,
+#durationTools button:hover {
+  border-color: #76a69e;
+  background: #e8f6f3;
+}
+#contextTools button.primary,
+#checkDesk button.primary,
+#durationTools [aria-pressed='true'],
+.moreEntry #saveMore {
+  background: var(--sea);
+  border-color: var(--sea);
+  color: white;
+}
+#contextTools {
+  border: 1px solid #bfdcd4;
+  border-radius: 9px;
+  padding: 8px 12px;
+  background: #e7f6f1;
+  margin-bottom: 12px;
+}
+#contextTools input,
+#checkDesk input,
+#checkDesk select,
+#plannerDialog .releaseSettings select,
+#plannerDialog .paperFields input {
+  display: block;
+  width: 100%;
+  border-radius: 6px;
+  background: white;
+  padding: 7px 10px;
+  font-size: 14px;
+  border: 1px solid #b9cdd2;
+  min-width: 0;
+  color: var(--ink);
+}
+#quickLine {
+  flex: 1;
+}
+#quickHint {
+  font-size: 13px;
+  color: var(--sea);
+}
+.scopeHint {
+  display: block;
+  padding: 7px 14px;
+  color: var(--muted);
+  max-width: 278px;
+  line-height: 1.3;
+  font-size: 12px;
+  white-space: normal;
+}
+.filters .sport {
+  cursor: pointer;
+}
+.filters .sport input:before {
+  transition: left 0.14s ease;
+}
+#calendarTitle {
+  cursor: pointer;
+}
+.renameMonth {
+  border: 0;
+  color: var(--muted);
+  padding: 3px 5px;
+  background: none;
+}
+.yearCards {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+#plannerDialog .yearCards button {
+  display: grid;
+  text-align: left;
+  gap: 7px;
+  padding: 15px;
+  color: var(--ink);
+}
+.yearCards b {
+  font-size: 17px;
+}
+.yearCards small {
+  color: var(--muted);
+}
+.yearCards span {
+  color: var(--sea);
+}
+#plannerDialog .yearCards button.currentMonth {
+  background: #e8f6f2;
+  border-color: var(--sea);
+}
+#dragHint {
+  position: fixed;
+  z-index: 1060;
+  width: 307px;
+  background: var(--ink);
+  color: white;
+  padding: 12px;
+  white-space: pre-line;
+  border-radius: 8px;
+  font-size: 13px;
+  max-height: 165px;
+  overflow: hidden;
+  box-shadow: 0 8px 32px #142f4245;
+  pointer-events: none;
+}
+#dragHint::first-line {
+  font-weight: 700;
+  color: #93f2d6;
+}
+#eventModal .modal-dialog {
+  width: var(--drawer);
+  max-width: none;
+  height: 100dvh;
+  margin: 0 0 0 auto;
+}
+#eventModal .modal-content {
+  height: 100%;
+  border-radius: 0;
+  box-shadow: -8px 0 32px #173c4922;
+}
+#eventModal .modal-header {
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--edge);
+  background: #f4f9f9;
+}
+#eventModal #eventForm {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+#eventModal .modal-body {
+  overflow: auto;
+  padding: 16px 22px 20px;
+}
+#eventModal .row {
+  --bs-gutter-x: 12px;
+  --bs-gutter-y: 12px;
+}
+#eventForm .modal-body .row > div {
+  width: 100%;
+}
+#eventForm
+  .modal-body
+  .row
+  > div:has(> #startDate, > #endDate, > #startTime, > #endTime, > #eventVisibility, > #audience) {
+  width: 50%;
+}
+#eventModal :is(.form-control, .form-select) {
+  font-size: 14px;
+}
+#eventModal .modal-footer {
+  padding: 12px 18px;
+  background: #fff;
+}
+#eventModal .modal-footer button {
+  font-size: 13px;
+}
+#eventModal .modal-footer > div {
+  margin: 0;
+}
+#durationTools {
+  font-size: 13px;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+#durationTools button {
+  font-size: 12px;
+  padding: 5px 8px;
+}
+#rangePreview:not([hidden]),
+.rangeDates {
+  color: #075d50;
+  background: #e4f4ed;
+  padding: 8px 12px;
+  border-radius: 7px;
+  font-weight: 600;
+  font-size: 14px;
+}
+.moreEntry {
+  justify-content: space-between;
+  font-size: 13px;
+}
+#drawerDetails {
+  margin-left: 10px;
+}
+#calendarBody .picked {
+  outline: 3px solid #118071;
+  box-shadow: 0 0 0 3px #bbf0d7;
+}
+#calendarBody .hotDate {
+  outline: 3px solid var(--sea);
+  outline-offset: -3px;
+}
+#calendarBody .rangeSelected {
+  background: #e5f6ef !important;
+  box-shadow: inset 0 3px #5ba593;
+}
+.weekband.continuesLeft {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.weekband.continuesRight {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+#calendarBody.focusWeek {
+  grid-template-rows: var(--weekRows) !important;
+}
+#calendarBody .foldWeek {
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+#calendarBody .foldWeek :is(.event-list, .cell-note-preview, .cell-image-strip),
+#calendarBody button.foldWeek {
+  visibility: hidden;
+}
+#checkDesk {
+  position: fixed;
+  right: 0;
+  top: 0;
+  width: var(--drawer);
+  height: 100dvh;
+  overflow-y: auto;
+  z-index: 1000;
+  background: #f8fbfb;
+  box-shadow: -5px 0 25px #173c4919;
+  border-left: 1px solid var(--edge);
+  padding: 22px;
+}
+#checkDesk:not([hidden]),
+.fixCard,
+.checkQueue,
+.releaseSettings,
+.releaseSettings label:not(:has(input[type='checkbox'])),
+.releaseDesk .proofColumn,
+.audits {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+#checkDesk h2,
+#checkDesk h3 {
+  font-size: 21px;
+  letter-spacing: -0.4px;
+  color: var(--ink);
+  margin: 0;
+  font-weight: 700;
+}
+#checkDesk h3 {
+  font-size: 17px;
+}
+#checkDesk small,
+.releaseDesk small,
+.compareRow small,
+.audits small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+.deskHeading,
+.editionHead,
+.proofHead,
+.moreEntry {
+  justify-content: space-between;
+}
+.fixCard {
+  border-radius: 10px;
+  padding: 15px;
+  background: #fff;
+  border: 1px solid #c9dadf;
+  overflow-wrap: anywhere;
+}
+.fixCard strong {
+  color: var(--sea);
+}
+.checkButtons,
+.singleFiles,
+.proofOptions,
+.tableFoot {
+  flex-wrap: wrap;
+}
+.checkQueue {
+  min-height: 110px;
+  overflow: auto;
+  gap: 5px;
+  flex: 1;
+}
+#checkDesk .checkQueue button {
+  text-align: left;
+  white-space: normal;
+}
+#checkDesk .checkQueue button.chosen {
+  background: #e3f4ef;
+  border-color: #8fbcb2;
+}
+#fixError,
+.fileWarning,
+#fileError,
+#previousWarning,
+#shiftRisk,
+.cellTable .invalid small {
+  color: #8b450c;
+  font-size: 13px;
+}
+.audits details {
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  padding: 10px 14px;
+}
+.audits summary {
+  font-weight: 650;
+}
+.audits details div {
+  border-top: 1px solid var(--edge);
+  padding: 7px 0;
+}
+.compareRow,
+.cellTable > div {
+  display: grid;
+  gap: 9px;
+  grid-template-columns: 1fr 2fr 2fr;
+  align-items: center;
+  border-bottom: 1px solid var(--edge);
+  padding: 8px 4px;
+  overflow-wrap: anywhere;
+}
+.cellTable > div {
+  grid-template-columns: 78px 2fr 1.4fr 135px 135px;
+  gap: 5px;
+}
+.cellTable small {
+  grid-column: 2/-1;
+}
+.cellTable small:empty {
+  display: none;
+}
+.cellTable .invalid {
+  background: #fff1de;
+}
+.tableFoot {
+  background: white;
+  position: sticky;
+  bottom: 0;
+  padding: 12px 0;
+  justify-content: flex-end;
+}
+.tableFoot span {
+  margin-right: auto;
+}
+#matches label.studioLine {
+  display: grid;
+  grid-template-columns: 24px 85px 1fr;
+  align-items: center;
+}
+#plannerDialog:has(.releaseDesk) {
+  width: min(1610px, 97vw);
+  max-width: none;
+  max-height: 96dvh;
+  overflow: hidden;
+}
+#plannerDialog:has(.releaseDesk) .panelBody {
+  padding: 0;
+}
+#plannerDialog:has(.releaseDesk) > header {
+  padding: 12px 20px;
+}
+.releaseDesk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 332px;
+  height: calc(95dvh - 60px);
+  color: var(--ink);
+}
+.releaseSettings,
+.releaseDesk .proofColumn {
+  padding: 16px 19px;
+  min-height: 0;
+  overflow: auto;
+}
+.releaseSettings {
+  border-left: 1px solid var(--edge);
+  background: #f6fafa;
+  font-size: 14px;
+  gap: 9px;
+}
+.releaseDesk .proofColumn {
+  background: #eaf1f1;
+  overflow: auto;
+}
+#plannerDialog .releaseDesk button:not(.proofHit, .weekHandle) {
+  padding: 6px 10px;
+  font-size: 13px;
+  border-radius: 7px;
+  font-weight: 600;
+}
+.releaseSettings details {
+  padding: 8px 0;
+  border-block: 1px solid #d5e2e4;
+}
+.releaseSettings summary,
+.releaseSettings label {
+  font-weight: 600;
+}
+.releaseSettings .proofChecks,
+#batchChoices {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.proofChecks label,
+#batchChoices label {
+  font-size: 13px;
+}
+#batchChoices {
+  max-height: 210px;
+  overflow: auto;
+  padding-top: 7px;
+}
+#batchBar:not(:empty) {
+  display: grid;
+  gap: 8px;
+}
+.paperFields {
+  margin: 8px 0;
+  align-items: start;
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr;
+}
+.epoch,
+#fileNames,
+#proofMetrics,
+#fileStatus {
+  font-size: 13px;
+  color: #425c67;
+  overflow-wrap: anywhere;
+}
+#fileNames {
+  font-weight: 650;
+  color: var(--sea);
+}
+#releaseActions {
+  display: grid;
+  gap: 9px;
+  margin-top: auto;
+}
+#releaseActions.multiAudience .singleFiles {
+  display: none;
+}
+#plannerDialog .releaseDesk #downloadSet {
+  padding: 10px;
+}
+#plannerDialog #releaseActions .singleFiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+#plannerDialog #releaseActions.multiAudience .singleFiles {
+  display: none;
+}
+#plannerDialog #releaseActions .singleFiles button {
+  padding: 6px 4px;
+}
+#plannerDialog .releaseSettings input[type='checkbox'] {
+  accent-color: var(--sea);
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+}
+#proofScroll {
+  flex: 1;
+  min-height: 280px;
+  overflow: auto;
+  position: relative;
+}
+#pageSurface {
+  position: relative;
+  margin: auto;
+  background: white;
+  box-shadow: 0 4px 10px #15374f10;
+}
+#proofScroll #outgoingImage {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-width: none;
+}
+#proofScroll #outgoingImage[hidden] {
+  display: none !important;
+}
+#clickZones {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#plannerDialog .proofHit,
+#plannerDialog .weekHandle,
+#clickZones span {
+  position: absolute;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  min-height: 0;
+  background: transparent;
+  border-radius: 1px;
+}
+#plannerDialog .proofHit,
+#plannerDialog .weekHandle {
+  pointer-events: auto;
+  cursor: pointer;
+}
+#plannerDialog .proofHit:hover,
+#plannerDialog .proofHit:focus-visible {
+  outline: 2px solid var(--sea);
+  background: #29b99427;
+}
+#plannerDialog .weekHandle {
+  cursor: row-resize;
+  touch-action: none;
+  transform: translateY(-50%);
+}
+#plannerDialog .weekHandle:hover,
+#plannerDialog .weekHandle:focus {
+  background: #08796699;
+}
+#clickZones .safeFrame {
+  outline: 1px dashed #516675b3;
+}
+#clickZones .outsidePrint,
+#plannerDialog .tinyPrint {
+  outline: 1.5px dashed #d98014;
+  outline-offset: -1px;
+}
+#exportIssue:not([hidden]) {
+  max-height: 92px;
+  overflow: auto;
+}
+@media screen {
+  .mast {
+    position: sticky;
+    top: 0;
+    z-index: 990;
+    background: var(--bg);
+    padding: 9px 0;
+  }
+  .app-shell {
+    max-width: 1370px;
+    padding-top: 6px;
+  }
+  .actions {
+    gap: 6px;
+  }
+  .actions > button,
+  .actions .dropdown-toggle {
+    font-size: 13px;
+    padding: 8px 10px;
+  }
+  #eventModal .modal-dialog .modal-body {
+    min-height: 0;
+    max-height: none;
+  }
+  body.drafting .modal-backdrop {
+    opacity: 0.06;
+  }
+  body:is(.drafting, .checkingMonth) .app-shell {
+    margin: 0;
+    max-width: none;
+    padding: 8px calc(var(--drawer) + 18px) 25px 18px;
+  }
+  body:is(.drafting, .checkingMonth) #sheetPreviewWrapper {
+    width: 1100px;
+    zoom: var(--drawerScale);
+    margin: 0;
+  }
+  body:is(.drafting, .checkingMonth) .mast,
+  body.proofSplit .mast {
+    flex-wrap: wrap;
+  }
+  body:is(.drafting, .checkingMonth) :is(.actions, .filters, .editStrip) {
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  body:is(.drafting, .checkingMonth) .mast .actions {
+    width: 100%;
+  }
+  body:is(.drafting, .checkingMonth) #calendarControls {
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  body:is(.drafting, .checkingMonth) .editStrip {
+    margin: 6px 0;
+    padding-top: 5px;
+  }
+  body:is(.drafting, .checkingMonth) .editStrip button {
+    padding: 4px 7px;
+  }
+  body:is(.drafting, .checkingMonth) .query {
+    min-width: 135px;
+  }
+  body.drafting #checkDesk {
+    visibility: hidden;
+  }
+}
+@media print {
+  #checkDesk,
+  #contextTools,
+  #dragHint {
+    display: none !important;
+  }
+}
+
+#calendarBody .focusHandle {
+  position: absolute;
+  top: 25px;
+  left: 3px;
+  display: none;
+  z-index: 4;
+  background: var(--sea);
+  color: white;
+  border: 0;
+  border-radius: 5px;
+  font-size: 13px;
+  padding: 2px 6px;
+}
+#calendarBody .day-cell:hover .focusHandle,
+#calendarBody .day-cell:focus-within .focusHandle {
+  display: block;
+}
+#calendarBody .foldWeek .focusHandle {
+  top: 2px;
+  left: 24px;
+}

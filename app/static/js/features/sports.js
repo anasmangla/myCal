@@ -98,8 +98,8 @@ async function refresh(key, month, draw) {
     } catch {}
   if (enabled.has(key)) draw();
 }
-export function gamesFor(month) {
-  return [...enabled].flatMap((key) =>
+export function gamesFor(month,leagues) {
+  return [...(leagues??enabled)].flatMap((key) =>
     getGames(key, month)
       .filter((r) => r[4])
       .map(([league, phase, id, date, time, opponent, home, location]) => ({
@@ -119,6 +119,7 @@ export function gamesFor(month) {
       })),
   );
 }
+export const prepareSports=(month,leagues)=>Promise.all(leagues.map(key=>refresh(key,month,()=>{})));
 export function syncSports(state, api) {
   const month = state.doc.month,
     status = document.getElementById('sportsStatus');

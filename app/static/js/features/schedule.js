@@ -101,7 +101,7 @@ export function makeSchedule(doc, audience = 'All') {
   const start = doc.month + '-01',
     end = endOfMonth(doc.month);
   const meta = doc.settings.hiddenMeta || {};
-  const local = [...doc.events, ...gamesFor(doc.month)];
+  const local = [...doc.events, ...gamesFor(doc.month,doc.proofLeagues)];
   const users = visibleEventMap(local, start, end, doc.settings.audienceColors);
   const feed =
     doc.settings.showUsaJamaat === false

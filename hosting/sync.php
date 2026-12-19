@@ -154,6 +154,49 @@ function record($key) {
     if (!$row) reject('A saved month could not be opened. Try again.',503);
     return $row;
 }
+// Keep exported files in authenticated storage, separate from month revisions.
+if (in_array($action,['fileStore','fileList','fileRead'],true)) {
+    $month=$input->month??'';
+    if (!monthKey($month)) reject('Invalid month.');
+    $catalog=$dir.'/exports-'.$month.'.json';
+    $files=readJSON($catalog,[]);
+    if ($action==='fileList') reply(['files'=>array_values($files)]);
+    $id=$input->fileId??'';
+    if (!is_string($id) || !preg_match('/^[a-f0-9-]{36}$/D',$id)) reject('Invalid file reference.');
+    $path=$dir.'/export-'.$month.'-'.$id;
+    $found=null;
+    foreach ($files as $entry) if ($entry->id===$id) $found=$entry;
+    if ($action==='fileRead') {
+        if (!$found || !is_file($path)) reject('File unavailable.',404);
+        $offset=$input->offset??0;
+        if (!is_int($offset)||$offset<0||$offset>=$found->size) reject('Invalid offset.');
+        reply(['bytes'=>base64_encode(file_get_contents($path,false,null,$offset,1572864))]);
+    }
+    if ($found) reply(['ok'=>true]);
+    $meta=$input->meta??null;
+    $bytes=is_string($input->bytes??null)?base64_decode($input->bytes,true):false;
+    $offset=$input->offset??null;
+    $size=$meta->size??0;
+    if (!is_object($meta)||strlen(json_encode($meta))>1000000||
+        !is_int($size)||$size<1||$size>67108864||!is_int($offset)||$offset<0||
+        !$bytes||strlen($bytes)>1572864||$offset+strlen($bytes)>$size||
+        !is_string($meta->file??null)||!preg_match('/^Buffalo-'.preg_quote($month,'/').'-r[0-9]+[a-zA-Z0-9_-]*[.](pdf|png|zip)$/D',$meta->file,$matches))
+        reject('Invalid export file.');
+    $temp=$path.'.part';
+    if ($offset===0) {
+        $magic=['pdf'=>'%PDF-','png'=>"\x89PNG",'zip'=>"PK\x03\x04"];
+        if (strpos($bytes,$magic[$matches[1]])!==0) reject('Invalid export type.');
+    } elseif (!is_file($temp)||filesize($temp)!==$offset) reject('Upload interrupted. Retry the export.',409);
+    if(file_put_contents($temp,$bytes,$offset===0?0:FILE_APPEND)!==strlen($bytes))reject('Could not store the export.',503);
+    if ($offset+strlen($bytes)===$size){
+        if(!rename($temp,$path))reject('Could not finish the export.',503);
+        $meta->id=$id;
+        $meta->created=gmdate('c');
+        array_unshift($files,$meta);
+        storeJSON($catalog,$files);
+    }
+    reply(['ok'=>true]);
+}
 if ($action==='check') reply(['changes'=>$book->changes]);
 if ($action==='open') {
     $summary = ['username'=>$owner->username,'changes'=>$book->changes,'prefs'=>$book->prefs,'prefRev'=>$book->prefRev,'months'=>(object)[]];

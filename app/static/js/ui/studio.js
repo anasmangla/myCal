@@ -122,6 +122,7 @@ export function bindStudio(state, api) {
   }
   on('planTools', hub);
   api.tools = tools;
+  api.desk={config,settings,personalize,eventInfo};
   const eventAt = (e, day, time = e.startTime || '') =>
     normalizeEvent({
       ...e,
@@ -154,7 +155,11 @@ export function bindStudio(state, api) {
         return updates.get(k);
       };
       if (mutate) mutate(get(month()), get);
-      for (const e of additions) get(e.startDate.slice(0, 7)).events.push(e);
+      for (const e of additions){
+        for(let k=e.startDate.slice(0,7);k<=e.endDate.slice(0,7);k=adjacent(k,1)){
+          get(k).events.push(clone(e))
+        }
+      }
       if (updates.size === 1 && updates.has(month()) && target === month()) {
         state.doc = updates.get(month());
         close();
@@ -582,9 +587,10 @@ export function bindStudio(state, api) {
       first = key + '-01',
       e = it.event;
     const preferred = [lastDay, key + it.occurrenceDate.slice(7)].sort()[0];
+    const span=e.recurrenceType==='weekly'?0:dayDelta(e.startDate,e.endDate);
     view(
       'Send to next month',
-      `<h3>${esc(e.title)}</h3><p>Only ${longDate(it.occurrenceDate)} · ${esc(it.when)}</p>${field('crossDate', 'New date', preferred, 'date', `min="${first}" max="${lastDay}" required`)}<p id="crossSummary"></p>` +
+      `<h3>${esc(e.title)}</h3><p>${longDate(it.occurrenceDate)} · ${esc(it.when)}</p>${span>0?`<label><input type="checkbox" id="crossAll"> Entire range · ${shortDate(e.startDate)} – ${shortDate(e.endDate)} (${span+1} days)</label><p>When selected, the new date is the first day of the range.</p>`:''}${field('crossDate', 'New date', preferred, 'date', `min="${first}" max="${lastDay}" required`)}<p id="crossSummary"></p>` +
         bar(
           btn('crossCancel', 'Cancel', 'x-lg'),
           btn('crossCopy', 'Duplicate', 'copy'),
@@ -595,9 +601,9 @@ export function bindStudio(state, api) {
     const input = el('crossDate');
     const show = () =>
       (el('crossSummary').textContent = input.checkValidity()
-        ? 'Destination · ' + longDate(input.value)
+        ? 'Destination · ' + longDate(input.value)+(el('crossAll')?.checked?' through '+longDate(shift(input.value,span)):' · One date')
         : 'Select a date in the next month.');
-    input.oninput = show;
+    input.oninput = show;if(el('crossAll'))el('crossAll').onchange=show;
     show();
     on('crossCancel', close);
     for (const how of ['crossMove', 'crossCopy'])
@@ -605,6 +611,8 @@ export function bindStudio(state, api) {
         if (!input.checkValidity()) return fail('Choose a date in ' + key + '.');
         const next = eventAt(e, input.value),
           move = how === 'crossMove';
+        const whole=!!el('crossAll')?.checked;
+        if(whole){next.endDate=shift(input.value,span);next.labels=clone(e.labels||{})}
         next.notes = api.editNotes(e);
         next.endTime = e.endTime || '';
         next.timePending = it.when === 'Time to be announced';
@@ -618,7 +626,13 @@ export function bindStudio(state, api) {
           [next],
           move
             ? (d, get) => {
-                if (it.isUsaJamaat || e.league || e.startDate !== e.endDate) {
+                if(whole){
+                  for(let k=e.startDate.slice(0,7);k<=e.endDate.slice(0,7);k=adjacent(k,1)){
+                    const src=get(k);
+                    if(it.isUsaJamaat)(src.settings.hiddenMeta.usaJamaatSeries??=[]).push(it.seriesKey);
+                    else src.events=src.events.filter(z=>z.id!==e.id)
+                  }
+                }else if (it.isUsaJamaat || e.league || e.startDate !== e.endDate) {
                   const type = it.isUsaJamaat ? 'usaJamaatOccurrences' : 'personal';
                   (d.settings.hiddenMeta[type] ??= []).push(it.occurrenceKey);
                 } else d.events = d.events.filter((x) => x.id !== e.id);
@@ -627,7 +641,7 @@ export function bindStudio(state, api) {
                   linked.length &&
                   confirm('Shift ' + linked.length + ' linked events by the same number of days?')
                 ) {
-                  const offset = dayDelta(it.occurrenceDate, input.value);
+                  const offset = dayDelta(whole?e.startDate:it.occurrenceDate, input.value);
                   for (const x of linked) {
                     const dest = shift(x.startDate, offset),
                       target = get(dest.slice(0, 7));
@@ -885,6 +899,13 @@ export function bindStudio(state, api) {
        .map((x) => [x.day, x.title, x.eventDate, x.source].filter(Boolean).join(' · '))
        .join(' / '),
    )}</small>`;
+    if (info.combined?.length) {
+      const note = document.createElement('small');
+      note.textContent = 'Merged source records · ' + info.combined
+        .map((r) => [r.day, r.title, r.source, ...(r.log || []).map((x) => x.source)].filter(Boolean).join(' · '))
+        .join(' / ');
+      el('extraBody').append(note);
+    }
     el('depends').value = info.parent || '';
     el('venuePick').innerHTML =
       '<option value="">Venue book…</option>' +
@@ -962,7 +983,7 @@ export function bindStudio(state, api) {
     )
       proposed.forEach((e, i) => Object.assign(linked[i], e));
   };
-  on('preflightBtn', tools.preflight);
+  on('preflightBtn', ()=>api.checkMonth());
   on('approvalBtn', async () => {
     const d = doc(),
       approved = !!d.settings.approved;
@@ -1011,6 +1032,6 @@ export function bindStudio(state, api) {
     el('addBtn').disabled = approved;
     el('approvalStatus').hidden = !approved;
     tray();
-    api.proofChanged?.();
+    api.updateDesk?.();api.proofChanged?.();
   };
 }

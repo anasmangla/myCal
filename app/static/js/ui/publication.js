@@ -52,6 +52,7 @@ function paperCopy(root) {
 }
 export function bindPublication(state, api) {
   api.publicCopy=publicCopy;
+  el('exportImageBtn').onclick=()=>api.exportDesk({format:'png'});
   el('communityBtn').onclick = el('exportPDFBtn').onclick = () => communityPreview(state, api, publicCopy);
   // Calendar clients cannot complete the browser challenge on the Anasonix domain.
   const subscription = /^(www\.)?anasonix\.com$/i.test(location.hostname)
@@ -195,7 +196,7 @@ export function bindPublication(state, api) {
     openShareGuideBtn: 'share',
     exportIcsBtn: 'ics',
     printBtn: 'print',
-    exportImageBtn: 'image',
+
   })) {
     el(id).onclick = () => preview(mode);
   }

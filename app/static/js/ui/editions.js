@@ -88,7 +88,9 @@ export function bindEditions(
     }
   };
   api.tools.translations = () => {
-    const items = series(makeSchedule(clean(), state.filter));
+    const copy=clean();
+    if(api.translationsFor)copy.proofLeagues=api.translationsFor.leagues;
+    const items = series(makeSchedule(copy, api.translationsFor?.filter||state.filter));
     view(
       'Print titles & Urdu',
       `<p>Use a short title for the grid. The agenda keeps the full title. Enter approved Urdu for each event to enable a bilingual export. A recurring event uses the same wording on every date.</p>
@@ -114,13 +116,14 @@ export function bindEditions(
       }
       api.save('approve-text');
       close();
-      el('communityBtn').click();
+      const done=api.translationsFor?.back;api.translationsFor=null;
+      if(done)done();else el('communityBtn').click();
     });
   };
   const last = () => doc().settings.shared;
   api.edition = () => 'Buffalo-' + doc().month + '-r' + String((last()?.number || 0) + 1).padStart(2, '0');
   api.shared = async (options) => {
-    const name = api.edition();
+    const name = options.name||api.edition();
     if (
       !confirm(
         'Record ' +
@@ -155,7 +158,8 @@ export function bindEditions(
         false,
       );
     } else {
-      const diff = changesSince(old.rows, publicList(clean(), old.filter));
+      const copy=clean();if(old.proofLeagues)copy.proofLeagues=old.proofLeagues;
+      const diff = changesSince(old.rows, publicList(copy, old.filter));
       const message = diff
         .map(({ kind, a, b }) => kind + ' — ' + [a, b].filter(Boolean).map(describe).join(' → '))
         .join('\n');

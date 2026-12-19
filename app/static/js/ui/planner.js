@@ -46,6 +46,15 @@ export function decorate(chip, it, bar = '') {
   chip.title = [it.event.title, it.when, it.location, it.notes].filter(Boolean).join('\n');
   chip.innerHTML = warnings(it) + esc([symbol(it.kind), bar || it.gridText || it.displayText].filter(Boolean).join(' '))+
    (it.urdu?'<span lang="ur" dir="rtl" class="urdu">'+esc(it.urdu)+'</span>':'');
+  if(!bar&&it.seriesSpanDays>1&&it.event.recurrenceType!=='weekly'){
+    const start=it.event.startDate,end=it.event.endDate;
+    chip.title=shortDate(start)+' – '+shortDate(end)+' · Day '+it.dayNumber+' of '+it.seriesSpanDays+'\n'+chip.title;
+    if(it.singleSegment&&!localBreak(it.event)){
+      const part=document.createElement('small');part.className='segmentInfo';
+      part.textContent=(it.dayNumber>1?'← ':'')+'Day '+it.dayNumber+' of '+it.seriesSpanDays+(it.dayNumber<it.seriesSpanDays?' →':'');
+      chip.append(part)
+    }
+  }
   if(it.cancelled)chip.classList.add('cancelled');
   if (it.event.league) chip.title = it.event.category + ' · ' + it.when + ' · ' + it.location;
   if (!bar && it.when === 'Time to be announced' && it.event.startDate === it.event.endDate)
@@ -78,11 +87,18 @@ export function paintBars(grid, rows, open, context, drop) {
         btn.style.setProperty('--lane', lane);
         const start = localBreak(item.event) ? '2027-02-08' : item.event.startDate;
         const end = localBreak(item.event) ? '2027-03-09' : item.event.endDate;
-        decorate(
-          btn,
-          item,
-          (start < days[col] ? '← ' : '') + (item.short||labelFor(item.event)) + (end > days[last] ? ' →' : ''),
-        );
+        const left=start<days[col],right=end>days[last];
+        const where=shortDate(start)+' – '+shortDate(end);
+        const spanDays=Math.round((Date.parse(end)-Date.parse(start))/86400000)+1;
+        const prefix=left?'← ':'',suffix=right?' →':'';
+        const name=item.short||labelFor(item.event);
+        const range=!localBreak(item.event)?' · '+(last-col>=2?where:(start.slice(0,7)===end.slice(0,7)?shortDate(start)+'–'+Number(end.slice(-2)):where)):'';
+        decorate(btn,item,prefix+name+range+suffix);
+        const info=where+' · '+spanDays+' days'+(left?' · Continued from previous week':'')+(right?' · Continues next week':'');
+        btn.title=info+'\n'+btn.title;
+        btn.setAttribute('aria-label',item.event.title+' · '+info);
+        btn.classList.toggle('continuesLeft',left);btn.classList.toggle('continuesRight',right);
+        btn.dataset.from=days[col];btn.dataset.to=days[last];
         const atPoint = (ev) => {
           const bounds = btn.getBoundingClientRect();
           const offset = ev.clientX
@@ -104,7 +120,7 @@ export function paintBars(grid, rows, open, context, drop) {
 export function isBar(it) {
   return (
     !it.singleSegment &&
-    it.seriesSpanDays >= 3 &&
+    it.seriesSpanDays >= 2 &&
     !it.event.startTime &&
     (!it.event.recurrenceType || it.event.recurrenceType === 'none') &&
     !Object.keys(it.event.labels || {}).length

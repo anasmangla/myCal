@@ -33,8 +33,11 @@ function chooseScope(it, verb, run) {
   const monthOnly = builtin(it) || verb === 'Hide';
   panel(
     verb + ' which dates?',
-    `<p><b>${esc(it.event.title)}</b></p><div class="choiceList">
+    `<p><b>${esc(it.event.title)}</b></p>
+  <p class="rangeDates">${shortDate(it.event.startDate)} – ${shortDate(it.event.endDate)} · ${it.event.recurrenceType==='weekly'?'Repeats weekly':Math.round((Date.parse(it.event.endDate)-Date.parse(it.event.startDate))/86400000)+1+' calendar days'}</p>
+  <div class="choiceList">
   <button id="justOne">${glyph('calendar-event')} Only ${longDate(it.occurrenceDate)}</button>
+  ${verb==='Edit'&&!builtin(it)&&it.event.recurrenceType==='weekly'?'<button id="futureDates">This and future dates · '+shortDate(it.occurrenceDate)+'</button>':''}
   <button id="wholeSeries">${glyph('calendar-range')} ${monthOnly ? 'All dates this month' : 'Entire series'}<small>${shortDate(it.event.startDate)} – ${shortDate(it.event.endDate)}</small></button>
   <button id="noAction">Cancel</button></div>`,
   );
@@ -42,6 +45,7 @@ function chooseScope(it, verb, run) {
     close();
     run('single');
   };
+  if(el('futureDates'))el('futureDates').onclick=()=>{close();run('future')};
   el('wholeSeries').onclick = () => {
     close();
     run('all');
@@ -222,21 +226,23 @@ export function bindEditing(state, api) {
       };
   };
   api.eventMenu = (it, x, y) => {
+    const n=Object.values(state.rows).flat().filter(row=>row.seriesKey===it.seriesKey).length;
     const item = (action, icon, label) =>
       `<button class="dropdown-item${action === 'remove' ? ' removeAction' : ''}" data-act="${action}">${glyph(icon)} ${label}</button>`;
     menu.innerHTML = `<div class="menuTitle"><strong>${esc(it.event.title)}</strong><small>${shortDate(it.occurrenceDate)} · ${esc(it.when)}</small></div>
-      ${item('edit', 'pencil-square', 'Edit event')}
+      ${item('edit', 'pencil-square', 'Edit event · E')}
       ${item('move', 'calendar-event', 'Move to another date')}
       ${item('duplicate', 'copy', 'Duplicate on a date')}
       ${item('copy', 'clipboard', 'Copy for pasting')}
       ${item('details', 'info-circle', 'View details')}
       ${item('template','collection','Save as template')}
       ${item('cancel','calendar-x',it.cancelled?'Reinstate event':'Mark cancelled')}
-      <hr>${item('add', 'plus-circle', 'Add another event')}
+      <hr>${item('add', 'plus-circle', 'Add another event · N')}
       ${item('note', 'journal-text', 'Day notes & images')}
       ${!builtin(it) ? item('private', it.event.visibility === 'private' ? 'unlock' : 'lock', it.event.visibility === 'private' ? 'Include in community copy' : 'Make private' + (moreThanOne(it) ? ' · series' : '')) : ''}
-      <hr>${!builtin(it) ? item('hide', 'eye-slash', 'Hide from this month') : ''}
-      ${item('remove', builtin(it) ? 'eye-slash' : 'trash3', builtin(it) ? 'Remove from my calendar' : 'Delete event')}`;
+      <hr>${!builtin(it) ? item('hide', 'eye-slash', n>1?'Hide one date or '+n+' this month…':'Hide this date') : ''}
+      ${item('remove', builtin(it) ? 'eye-slash' : 'trash3', builtin(it) ? (n>1?'Hide one date or '+n+' this month…':'Hide this date') : n>1?'Delete one date or series ('+n+' here)…':'Delete local event')}
+      <small class="scopeHint">Hide keeps the source. Restore in Settings → Hidden items.${builtin(it)?'':' Delete removes the local entry. Undo restores it.'}</small>`;
     api.pinMenu(menu);menu.querySelectorAll('[data-act]').forEach((b) => (b.onclick = () => api.run(b.dataset.act, it)));
     place(menu, x, y);
   };
@@ -360,9 +366,10 @@ function reviewMonth(state, api, previous) {
     `<div class="reviewTools">
     <input type="search" id="reviewSearch" placeholder="Find an event or venue" aria-label="Filter the month">
     <select id="reviewFilter" aria-label="Show events"><option value="all">All visible events</option><option value="local">My events</option><option value="pending">Missing times</option><option value="check">Tentative or conflict</option><option value="private">Private</option></select>
+    <button id="inlineReview"><i class="bi bi-table"></i> Edit cells</button><button id="replaceReview">Replace</button>
     <button id="addReview">${glyph('plus-lg')} Add event</button></div>
     <p id="reviewSummary"></p><div id="reviewList"></div>
-    <footer class="reviewFooter"><button id="bulkEdit" disabled>Edit selected</button><button id="bulkHide" disabled>Hide selected</button><button class="primary" id="toProof">${glyph('file-earmark-richtext')} Community copy</button></footer>`,
+    <footer class="reviewFooter"><button id="timeShift" disabled>Shift times</button><button id="bulkEdit" disabled>Edit selected</button><button id="bulkHide" disabled>Hide selected</button><button class="primary" id="toProof">${glyph('file-earmark-richtext')} Community copy</button></footer>`,
     true,
   );
   const list = el('reviewList'),
@@ -392,9 +399,10 @@ function reviewMonth(state, api, previous) {
     }
   };
   const update = () => {
-    el('bulkEdit').disabled=bulk.disabled = !selected.size;
+    el('timeShift').disabled=el('bulkEdit').disabled=bulk.disabled = !selected.size;
     bulk.textContent = selected.size ? 'Hide ' + selected.size + ' selected this month' : 'Hide selected';
   };
+  let visibleRows=[];
   const render = () => {
     const q = el('reviewSearch').value.toLowerCase().trim(),
       f = el('reviewFilter').value;
@@ -411,6 +419,7 @@ function reviewMonth(state, api, previous) {
         (f === 'pending' && it.when === 'Time to be announced')
       );
     });
+    visibleRows=filtered;
     el('reviewSummary').textContent =
       filtered.length +
       ' of ' +
@@ -459,6 +468,9 @@ function reviewMonth(state, api, previous) {
       );
     });
   };
+  el('timeShift').onclick=()=>api.shiftTimes([...selected]);
+  el('inlineReview').onclick=()=>api.editCells(selected.size?[...selected]:visibleRows);
+  el('replaceReview').onclick=()=>api.replaceFields(selected.size?[...selected]:visibleRows);
   el('bulkEdit').onclick=()=>api.bulk([...selected]);
   bulk.onclick = () => {
     if(!api.editable())return;

@@ -210,3 +210,63 @@ test('Merge competing event fields and retain independent edits and additions', 
   assert.deepEqual(doc.events, [{ id: 'a', title: 'Local', location: 'B' }, local.events[1]]);
   assert.equal(reconcile(base, local, remote, ['server']).doc.events[0].title, 'Remote');
 });
+
+import {
+  openIssues,
+  visibilityReport,
+  adjustTime,
+  quickDraft,
+  shiftClashes,
+} from '../app/static/js/features/workflow.js';
+import { bundle } from '../app/static/js/features/package.js';
+
+test('Quick entry uses the venue book and time offsets do not silently roll over', () => {
+  const d = quickDraft('2027-01-12', '6 pm Family night @Mahdi', [{ name: 'Masjid Mahdi', room: 'Hall' }]);
+  assert.equal(d.startTime, '18:00');
+  assert.equal(d.location, 'Masjid Mahdi');
+  assert.equal(d.title, 'Family night');
+  assert.equal(quickDraft('2027-01-12', '25:30 Visit', []), null);
+  assert.equal(adjustTime('19:15', 30), '19:45');
+  assert.equal(adjustTime('23:45', 30), null);
+  assert.equal(adjustTime('00:00', -5), null);
+});
+test('Monthly exceptions expire with changed event details and private events stay separate', () => {
+  const doc = month('2027-01'),
+    day = '2027-01-12';
+  doc.settings.showUsaJamaat = false;
+  doc.events = ['A', 'B'].map((title, i) =>
+    normalizeEvent({
+      title,
+      id: 'row' + i,
+      startDate: day,
+      endDate: day,
+      startTime: '09:00',
+      visibility: i ? 'private' : 'public',
+    }),
+  );
+  const issue = openIssues(doc, {}).find((x) => x.it?.event.id === 'row0' && x.reason === 'Missing venue');
+  doc.settings.acceptedChecks = { [issue.key]: { stamp: issue.stamp } };
+  assert.ok(!openIssues(doc, {}).some((x) => x.key === issue.key));
+  doc.events[0].title = 'New event';
+  assert.ok(openIssues(doc, {}).some((x) => x.key === issue.key));
+  const audit = visibilityReport(doc, 'All');
+  assert.ok(audit.Private.some((x) => x.event.id === 'row1'));
+  assert.ok(!audit.Included.some((x) => x.event.id === 'row1'));
+  assert.equal(shiftClashes(makeSchedule(doc), issue.it, day, {}).length, 1);
+});
+test('Pack differently named downloadable files in one archive', async () => {
+  const blob = new Blob(['example']);
+  const zip = await bundle([
+    { name: 'a.pdf', blob },
+    { name: 'a.png', blob },
+  ]);
+  assert.equal(zip.type, 'application/zip');
+  const v = new DataView(await zip.arrayBuffer());
+  assert.equal(v.getUint16(zip.size - 12, true), 2);
+  await assert.rejects(
+    bundle([
+      { name: 'a.pdf', blob },
+      { name: 'a.pdf', blob },
+    ]),
+  );
+});

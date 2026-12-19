@@ -7,25 +7,24 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
     <link rel="stylesheet" href="app/static/css/styles.css">
-  <link rel="stylesheet" href="app/static/css/planner.css?edition=9">
+  <link rel="stylesheet" href="app/static/css/planner.css?edition=10">
   </head>
   <body>
     <main class="app-shell container-fluid">
   <header class="mast no-print">
     <div class="identity"><img src="AMC_logo.png" alt=""><div><h1>myCal</h1><button id="lastSavedText" role="status" aria-live="polite" disabled>Opening calendar…</button></div></div>
+    <nav class="flowNav" aria-label="Monthly workflow"><button id="flowEdit" aria-pressed="true"><i class="bi bi-pencil"></i> Edit</button><button id="flowCheck"><i class="bi bi-check2-square"></i> Check <span id="checkBadge"></span></button><button id="communityBtn" title="Community copy"><i class="bi bi-box-arrow-up"></i> Export</button></nav>
     <nav class="actions" aria-label="Calendar tools">
       <button id="addBtn" title="New event (N)"><i class="bi bi-plus-lg"></i> Add event</button>
       <button id="printBtn" title="Print or large print"><i class="bi bi-printer"></i> Print</button>
-      <button id="communityBtn" class="primary"><i class="bi bi-file-earmark-richtext"></i> Community copy</button>
+
       <div class="dropdown">
-        <button data-bs-toggle="dropdown" aria-expanded="false" class="dropdown-toggle"><i class="bi bi-download"></i> Export</button>
+        <button data-bs-toggle="dropdown" aria-expanded="false" class="dropdown-toggle"><i class="bi bi-three-dots"></i> More</button>
         <div class="dropdown-menu dropdown-menu-end export-menu">
           <button class="dropdown-item" id="exportPDFBtn"><i class="bi bi-file-earmark-pdf"></i> Community PDF<small>Download a print-ready page</small></button>
           <button class="dropdown-item" id="shareBtn"><i class="bi bi-chat-left-text"></i> Message<small>Preview or copy event text</small></button>
           <button class="dropdown-item" id="exportIcsBtn">Calendar file<small>One event per range or day · ICS</small></button>
           <button class="dropdown-item" id="exportImageBtn"><i class="bi bi-image"></i> Image<small>Share a picture of the month · PNG</small></button>
-          <button class="dropdown-item" id="exportJsonBtn">Back up this month<small>Includes private data · JSON</small></button>
-          <button class="dropdown-item" id="exportAllBtn">Back up all months<small>For a new device or website · Includes private data</small></button>
           <button class="dropdown-item" id="subscribeBtn">Subscribe<small>Follow updates to the public schedule</small></button>
         </div>
       </div>
@@ -36,7 +35,9 @@
               <div class="dropdown-menu dropdown-menu-end p-3 settings-menu" aria-labelledby="settingsToggle">
                 <div class="settings-section">
   <strong>Saved on this device</strong>
-  <div class="settings-actions mt-2">
+  <div class="backupGroup">          <button class="dropdown-item" id="exportJsonBtn">Back up this month<small>Includes private data · JSON</small></button>
+          <button class="dropdown-item" id="exportAllBtn">Back up all months<small>For a new device or website · Includes private data</small></button>
+</div><div class="settings-actions mt-2">
     <button id="historyBtn">Recovery history</button><button id="importBtn">Import backup</button>
     <input type="file" id="importJsonInput" hidden accept=".json,application/json">
     <button id="clearStorageBtn" class="text-danger">Reset this month</button>
@@ -139,14 +140,14 @@
     <div class="navigate"><button type="button" id="prevMonth" title="Previous month" aria-label="Previous month"><i class="bi bi-chevron-left"></i></button>
     <select id="monthYearSelect" aria-label="Month and year"></select>
     <button type="button" id="nextMonth" title="Next month" aria-label="Next month"><i class="bi bi-chevron-right"></i></button>
-    <button type="button" id="todayBtn">Today</button><button type="button" id="planNext"><i class="bi bi-calendar2-week"></i> Plan next month</button></div>
+    <button type="button" id="yearOverview" title="See all 12 months"><i class="bi bi-grid-3x3-gap"></i> Year</button><button type="button" id="todayBtn">Today</button><button type="button" id="planNext"><i class="bi bi-calendar2-week"></i> Plan next month</button></div>
     <div class="query"><i class="bi bi-search"></i><input id="searchInput" type="search" autocomplete="off" aria-label="Search this year" placeholder="Search this year"><div hidden id="searchResults"></div></div>
     <div class="mode"><button type="button" id="gridBtn"><i class="bi bi-calendar3"></i> Month</button><button type="button" id="agendaBtn"><i class="bi bi-list-ul"></i> Agenda</button></div>
   </form>
   <div class="filters no-print">
-    <label><input type="checkbox" id="usaJamaatToggle"> USA Jamaat</label>
-    <label><input type="checkbox" id="islamicToggle"> Islamic dates</label>
-    <label><input type="checkbox" id="holidaysToggle"> U.S. holidays</label>
+    <label class="sport"><input type="checkbox" role="switch" id="usaJamaatToggle"> USA Jamaat</label>
+    <label class="sport"><input type="checkbox" role="switch" id="islamicToggle"> Islamic dates</label>
+    <label class="sport"><input type="checkbox" role="switch" id="holidaysToggle"> U.S. holidays</label>
     <label class="sport"><input type="checkbox" role="switch" id="nhlToggle"> Buffalo Sabres</label>
     <label class="sport"><input type="checkbox" role="switch" id="nflToggle"> Buffalo Bills</label>
     <div class="scope"><select id="audienceFilter" aria-label="Filter by audience"><option value="All">All audiences</option></select>
@@ -157,13 +158,16 @@
     <button id="hiddenBtn" hidden></button>
     <button id="planTools"><i class="bi bi-grid"></i> Planning tools</button>
     <button id="preflightBtn"><i class="bi bi-check2-square"></i> Preflight <span id="preflightCount"></span></button>
-    <button id="changesBtn"><i class="bi bi-file-diff"></i> Changes</button>
+    <button id="fileArchive"><i class="bi bi-archive"></i> Files</button><button id="changesBtn"><i class="bi bi-file-diff"></i> Changes</button>
     <button id="proofBtn" aria-pressed="false"><i class="bi bi-layout-split"></i> Split proof</button>
     <button id="proofWindow" title="Proof in another window" aria-label="Proof in another window"><i class="bi bi-box-arrow-up-right"></i></button>
     <button id="approvalBtn"></button>
     <div class="editHistory"><button id="stepBack" title="Undo (Ctrl+Z)" disabled><i class="bi bi-arrow-counterclockwise"></i> Undo</button>
     <button id="stepForward" title="Redo (Ctrl+Y)" disabled><i class="bi bi-arrow-clockwise"></i> Redo</button></div>
   </section>
+  <section id="contextTools" class="no-print" hidden></section>
+  <aside id="checkDesk" class="no-print" aria-label="Monthly checks" hidden></aside>
+  <div id="dragHint" hidden class="no-print"></div>
   <div id="approvalStatus" hidden class="no-print">Approved · This month is locked. Choose Unlock month to edit.</div>
   <div class="no-print" hidden id="trayShelf"></div>
   <div class="no-print" id="nextDrop"><i class="bi bi-arrow-right-circle"></i> Next month · Drop an event here to choose a date</div>
@@ -228,13 +232,13 @@
       </aside>
     </main>
 
-    <div class="modal fade" id="eventModal" tabindex="-1" aria-hidden="true">
+    <div class="modal" id="eventModal" tabindex="-1" aria-hidden="true">
       <div class="modal-dialog modal-lg modal-dialog-scrollable">
         <div class="modal-content">
           <form id="eventForm" novalidate aria-labelledby="editorTitle">
             <div class="modal-header">
               <div>
-                <h5 class="modal-title" id="editorTitle">Event</h5>
+                <h5 class="modal-title" id="editorTitle">Event</h5><button type="button" id="drawerDetails" hidden>View details</button>
                 <p class="text-muted small mb-0">Buffalo time · Daylight saving adjusts automatically.</p>
               </div>
               <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
@@ -259,6 +263,7 @@
                 <div class="col-md-3"><label class="form-label" for="endDate">End date</label><input type="date" class="form-control" id="endDate" required></div>
                 <div class="col-md-3"><label class="form-label" for="startTime">Start time</label><input type="time" class="form-control" id="startTime"></div>
                 <div class="col-md-3"><label class="form-label" for="endTime">End time</label><input type="time" id="endTime" class="form-control"></div>
+                <div id="durationTools" class="col-12"><b>Duration</b><button type="button" data-span="30">30 min</button><button type="button" data-span="60">1 hour</button><button type="button" data-span="90">90 min</button><button type="button" data-span="0">Clear</button></div>
                 <div class="col-md-6"><label class="form-label" for="timing">Without a start time</label><select class="form-select" id="timing"><option value="pending">Time to be announced</option><option value="day">All day</option></select></div>
                 <div class="col-md-5"><label class="form-label" for="location">Location</label> <select id="venuePick" aria-label="Select saved venue"></select><input class="form-control" id="location" maxlength="200"><small id="arrivalInfo"></small></div>
                 <div class="col-md-3"><label class="form-label" for="audience">Audience</label><select class="form-select" id="audience"></select></div>
@@ -276,6 +281,7 @@
                 </div>
             </div>
             <div class="modal-footer flex-column align-items-stretch gap-2">
+              <div class="moreEntry"><label><input id="sameVenue" type="checkbox"> Reuse venue</label><button id="saveMore" type="button"><i class="bi bi-plus-circle"></i> Save &amp; add another</button></div>
               <div class="alert alert-danger small d-none mb-0" id="eventValidation" role="alert"></div>
               <div class="d-flex justify-content-between gap-2">
                 <button type="button" class="btn btn-outline-danger d-none" id="deleteEventBtn"><i class="bi bi-trash3"></i> Delete event</button>
@@ -351,12 +357,12 @@
     <script type="importmap">
       {
         "imports": {
-          "./app/static/js/data/usa-jamaat-calendar-2027.js": "./app/static/js/data/usa-jamaat-calendar-2027.js?v=20261218-9",
-          "./app/static/js/features/schedule.js": "./app/static/js/features/schedule.js?v=20261218-5",
-          "./app/static/js/ui/publication.js": "./app/static/js/ui/publication.js?v=20261218-5"
+          "./app/static/js/data/usa-jamaat-calendar-2027.js": "./app/static/js/data/usa-jamaat-calendar-2027.js?v=20261219-10",
+          "./app/static/js/features/schedule.js": "./app/static/js/features/schedule.js?v=20261219-10",
+          "./app/static/js/ui/publication.js": "./app/static/js/ui/publication.js?v=20261219-10"
         }
       }
     </script>
-    <script type="module" src="app/static/js/static-app.js?v=20261218-5"></script>
+    <script type="module" src="app/static/js/static-app.js?v=20261219-10"></script>
   </body>
 </html>

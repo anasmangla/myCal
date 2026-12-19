@@ -1,4 +1,5 @@
 """Integration test for the isolated PHP calendar. Never contacts a live account."""
+import base64
 import hashlib
 import http.cookiejar
 import json
@@ -96,6 +97,27 @@ class OwnerCalendar(unittest.TestCase):
         self.call("history", 401, month=key)
         self.call("login", username="test.owner", password=updated)
         self.assertEqual(self.call("open")["username"], "test.owner")
+
+    def test_private_export_round_trip(self):
+        month = "2027-02"
+        self.call("fileList", 401, month=month)
+        self.call("activate", code=self.code, username="test.owner", newPassword=self.password)
+        file_id = "abcd" + secrets.token_hex(16)
+        chunk = 1572864
+        payload = b"%PDF-" + secrets.token_bytes(chunk + 19)
+        meta = dict(size=len(payload), file="Buffalo-2027-02-r01.pdf", copies=[])
+        for offset in (0, chunk):
+            self.call("fileStore", fileId=file_id, month=month, offset=offset,
+                      bytes=base64.b64encode(payload[offset:offset + chunk]).decode(), meta=meta)
+            files = self.call("fileList", month=month)["files"]
+            self.assertEqual(len(files), 0 if offset == 0 else 1)
+        self.assertEqual(files[0]["file"], meta["file"])
+        self.assertEqual(self.call("fileList", month="2027-03")["files"], [])
+        parts = [self.call("fileRead", month=month, fileId=file_id, offset=offset)["bytes"]
+                 for offset in (0, chunk)]
+        self.assertEqual(b"".join(base64.b64decode(p) for p in parts), payload)
+        self.call("logout")
+        self.call("fileRead", 401, month=month, fileId=file_id)
 
     def test_recovery_kit_rotation_and_replay(self):
         self.call("activate", code=self.code, username="test.owner", newPassword=self.password)

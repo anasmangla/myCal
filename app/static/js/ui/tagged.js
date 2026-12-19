@@ -44,10 +44,11 @@ export async function taggedEdition(blob, doc, filter, layout) {
     page.pushOperators(op('BDC', name(tag), ctx.obj(properties)));
   }
   const end = () => page.pushOperators(op('EMC'));
-  newPage([792, 612]);
+  const [width,height]=doc.proofPaper==='A4'?[841.89,595.28]:[792,612];
+  newPage([width,height]);
   const image = await pdf.embedPng(await blob.arrayBuffer());
   begin('Figure', doc.title + '. Monthly grid. The complete event list follows in date order.');
-  page.drawImage(image, { x: 0, y: 0, width: 792, height: 612 });
+  page.drawImage(image, { x: 0, y: 0, width, height });
   end();
   newPage();
   const ink = rgb(0.08, 0.18, 0.26),
