@@ -1,3 +1,4 @@
+import {cellTools} from './month15.js';
 import { el, esc, panel, close } from './planner.js';
 import { shortDate, clock } from '../features/schedule.js';
 import { adjustTime } from '../features/workflow.js';
@@ -88,7 +89,7 @@ export function bindTable(state, api) {
         rows[i + (e.shiftKey ? -1 : 1)]?.querySelectorAll('input')[col]?.focus();
       };
     });
-    collect();
+    cellTools(state,rows,items,collect);collect();
     set('tableCommit', () => apply(collect()));
   };
   api.replaceFields = (items) => {

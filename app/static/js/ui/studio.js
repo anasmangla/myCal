@@ -1,3 +1,4 @@
+import {bulk15} from './month15.js';
 import {holidayPreview} from './month14.js';
 import {singleDay} from '../features/program.js';
 import { el, esc, panel, close } from './planner.js';
@@ -682,54 +683,7 @@ export function bindStudio(state, api) {
     doc().events.push(e);
     return e;
   }
-  api.bulk = (items) => {
-    if (!items.length || !editable()) return;
-    view(
-      'Edit ' + items.length + ' events',
-      `<p>Blank fields stay unchanged. Updates apply to the selected series. National events become local copies.</p><div class="deskGrid">${field('bulkPlace', 'New venue')}<label>New audience<select id="bulkAudience"><option value="">Keep current</option>${el('audience').innerHTML}</select></label>${field('bulkTime', 'New start time', '', 'time')}</div><div id="bulkChanges"></div>` +
-        bar(btn('bulkApply', 'Apply changes', 'check-lg', true)),
-    );
-    const values = () => ({
-      location: value('bulkPlace'),
-      audience: value('bulkAudience'),
-      startTime: value('bulkTime'),
-    });
-    const affected = new Map();
-    for (const [day, rows] of Object.entries(makeSchedule(doc())).sort(([a], [b]) => a.localeCompare(b))) {
-      for (const it of rows) {
-        if (!affected.has(it.seriesKey)) affected.set(it.seriesKey, []);
-        affected.get(it.seriesKey).push(shortDate(day));
-      }
-    }
-    const render = () => {
-      const v = values();
-      el('bulkChanges').innerHTML = items
-        .map((it) => {
-          const e = it.event;
-          const days = affected.get(it.seriesKey) || [shortDate(it.occurrenceDate)];
-          return line(
-            `<b>${days.join(', ')} · ${esc(e.title)}</b><small>${esc([e.location || 'No venue', e.audience || 'All', it.when].join(' · '))} → ${esc([v.location || e.location || 'No venue', v.audience || e.audience || 'All', v.startTime ? clock({ ...e, startTime: v.startTime }) : it.when].join(' · '))}</small>`,
-          );
-        })
-        .join('');
-      el('bulkApply').disabled = !Object.values(v).some(Boolean);
-    };
-    render();
-    el('bulkChanges').closest('.studioBody').oninput = render;
-    on('bulkApply', () => {
-      const v = values();
-      if (v.startTime && items.some((it) => it.event.endTime && it.event.endTime <= v.startTime))
-        return fail('The new start time must precede each end time.');
-      for (const it of items) {
-        const e = personalize(it);
-        if (v.location) e.location = v.location;
-        if (v.audience) e.audience = v.audience;
-        if (v.startTime) Object.assign(e, { startTime: v.startTime, allDay: false, timePending: false });
-      }
-      close();
-      api.save('event-bulk');
-    });
-  };
+  api.bulk=items=>bulk15(state,api,items);
   function eventInfo(it, patch) {
     if (it.isUsaJamaat || it.event.league) {
       const prefs = (doc().settings.presentation ??= {});

@@ -263,14 +263,15 @@ export function renderCalendar({
       }
 
       if (inMonth) {
-        const count=events[key]?.length || 0;
+        const count=(events[key]||[]).reduce((n,it)=>n+Math.max(1,it.sessions?.length||0),0);
         const selected=state.activeDate===key;
         if(cellData?.visibility==='private')cell.classList.add('private-note');
         if(key===current)cell.classList.add('current');
         cell.innerHTML = `
           <div class="calendar-cell-header">
             <button type="button" class="date-action-btn no-print" aria-label="Add event on ${key}">${selected?'+ Add':'+'}</button>
-            <button type="button" class="day-number" aria-label="${key}, ${count} events">${count>=4?'<span>'+count+' events</span> ':''}${key===current?'Today ':''}${day.getUTCDate()}</button>
+            ${onDay&&count>=2?'<button type="button" class="count15 no-print" title="Choose an entry on '+key+'">'+count+' events</button>':''}
+            <button type="button" class="day-number"  aria-label="${key}, ${count} events">${!onDay&&count>=4?'<span>'+count+' events</span> ':''}${key===current?'Today ':''}${day.getUTCDate()}</button>
           </div>
           <div class="holiday-pill small"></div>
           <div class="event-list"></div>

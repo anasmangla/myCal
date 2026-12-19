@@ -1,3 +1,7 @@
+import {refreshLinks} from '../features/program15.js';
+import {special15} from '../features/style15.js';
+import {swatch as drawSwatch,preset} from './swatch.js';
+import {cost} from './program15.js';
 import { sessionIssue } from '../features/program-tools.js';
 import { gridOptions, openSessions } from './program-grid.js';
 import { currentMonths } from '../storage/indexeddb.js';
@@ -91,12 +95,12 @@ function picker(root, event, focus, inline = false) {
     root.innerHTML = `<div class="programPanel">
     <div class="programLine"><b>Multi-day layout</b><span>${count} days</span></div>
     <div class="layoutChoices">${layouts.map((k, i) => `<button type="button" data-layout="${k}" aria-pressed="${i === index}"><i class="bi bi-${['calendar-range', 'calendar-week', 'list-ol', 'stars'][i]}"></i>${names[i]}</button>`).join('')}</div>
-    <p>${notes[index]}</p>${gridOptions(data)}
+    <p>${notes[index]}</p>${gridOptions(data,{startDate:first,endDate:last})}
     <label class="programLine">Timing<select class="timingMode"><option value="daily">Daily hours</option><option value="continuous" ${data.timing === 'continuous' ? 'selected' : ''}>Continuous · arrival to departure</option></select></label>
     ${data.timing === 'continuous' ? '<p>Enter arrival and departure in the main time fields. Use Daily schedule or Numbered key to print times.</p>' : ''}
     <div class="programLine"><b>Color &amp; pattern</b><span>${theme[1]}</span></div>
     <div class="themeChoices">${themes.map((t) => `<button type="button" data-theme="${t[0]}" aria-pressed="${t === theme}" title="${t[1]} · ${t[4]}">${swatch(t, t[4])}${t[1]}</button>`).join('')}</div>
-    <div class="programLine sampleLine"><span class="programSample motif-${data.pattern}" style="--programColor:${theme[2]}"><u></u><b></b></span><select aria-label="Banner pattern" class="patternChoice">${patterns.map((v, i) => `<option value="${v}" ${v === data.pattern ? 'selected' : ''}>${['Solid', 'Stripes', 'Dots', 'Double line','Chevrons','Waves','Crosshatch'][i]}</option>`).join('')}</select></div>
+    <div class="programLine sampleLine"><span class="programSample motif-${data.pattern}" style="--programColor:${theme[2]}"><u></u><b></b></span><select aria-label="Banner pattern" class="patternChoice">${patterns.map((v, i) => `<option value="${v}" ${v === data.pattern ? 'selected' : ''}>${['Solid', 'Stripes', 'Dots', 'Double line','Chevrons','Waves','Crosshatch','Diamonds','Circles','Open squares'][i]}</option>`).join('')}</select></div>
     <details class="programDetails" ${expanded ? 'open' : ''}><summary>Day details &amp; cancellations</summary>
     <p>Blank fields use the main event. Private hides that session’s details on the community copy. The event dates stay visible.</p>
     ${count > 5 ? `<div class="programLine"><button type="button" data-page="-1" ${at ? '' : 'disabled'}>‹ Earlier</button>Days ${at + 1}–${Math.min(count, at + 5)} of ${count}<button type="button" data-page="1" ${count <= at + 5 ? 'disabled' : ''}>Later ›</button></div>` : ''}
@@ -152,6 +156,11 @@ function picker(root, event, focus, inline = false) {
   }
   function sample() {
     const b = q('.programSample b');
+    if(b){
+     const n=b.parentElement;
+     n.querySelectorAll('.motifTab').forEach(x=>x.remove());n.style.removeProperty('padding-top');n.classList.remove('styledItem');
+     if(special15.includes(data.pattern))drawSwatch(n,{...preset(themes.find(t=>t[0]===data.theme)),pattern:data.pattern,strength:45})
+    }
     if (b)
       b.textContent =
         (data.layout === 'key' ? '1 · ' : '') +
@@ -217,6 +226,8 @@ function picker(root, event, focus, inline = false) {
     if (step) q('.programDetails').scrollIntoView({ block: 'nearest' });
   };
   root.oninput = ({ target: t }) => {
+    if(t.dataset.free15){const free=new Set(data.free15);if(t.checked)free.add(t.dataset.free15);else free.delete(t.dataset.free15);data.free15=[...free];touched=true;return}
+    if(t.dataset.choice==='lane15')q('.cost15').textContent=cost(+t.value);
     if (t.dataset.choice) {
       data[t.dataset.choice] = t.type === 'checkbox' ? t.checked : t.value;
       touched = true;
@@ -234,7 +245,7 @@ function picker(root, event, focus, inline = false) {
       data.styled = true;
       data.pattern = t.value;
       touched = true;
-      q('.programSample').className = 'programSample motif-' + t.value;
+      q('.programSample').className = 'programSample motif-' + t.value;sample();
       return;
     }
     const { offset, prop } = t.dataset;
@@ -268,7 +279,14 @@ function picker(root, event, focus, inline = false) {
   function read(startTime) {
     if (pending) return { error: 'Apply the reviewed session dates first.' };
     const n = offsetOf(first, last);
-    const rows = sliceItems(days, base, base + n);
+    const saved=sliceItems(days,base,base+n);
+    let rows;
+    try{
+     const sync=refreshLinks(saved);
+     const show=k=>shortDate(shift(first,k));
+     if(sync.updates.length&&!confirm('Update linked dates · '+sync.updates.map(show).join(', ')+(sync.exceptions.length?'\nPreserve exceptions · '+sync.exceptions.map(([k,v])=>show(k)+' '+v).join(', '):'')))return {error:'Review the linked dates under All sessions → Link schedules before saving.'};
+     rows=sync.next
+    }catch(err){return {error:err.message}}
     for (const [i, d] of Object.entries(rows)) {
       if (
         !d.gap &&

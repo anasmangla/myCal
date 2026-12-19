@@ -187,7 +187,7 @@ export const nationalFields = (e) =>
     ]),
   );
 export function inherited(info = {}) {
-  const { holds14,importKey,list14,origin, national, base, parent, cancelled, log, grouped,...copy } = info;
+  const { lastImport15,holds14,importKey,list14,origin, national, base, parent, cancelled, log, grouped,...copy } = info;
   return structuredClone(copy);
 }
 export function rangeFits(e, month) {

@@ -708,3 +708,173 @@ test('Mixed deliveries track weekly images independently of monthly PNG', () => 
     ['Atfal|weeks', 'Atfal|pdf'],
   );
 });
+
+import { comparison, parseBlock, swapPlan } from '../app/static/js/features/month15.js';
+import {
+  linkedSchedule,
+  refreshLinks,
+  blockTransfer,
+  trackText,
+} from '../app/static/js/features/program15.js';
+import { styleKey, overlaps15, suggestions15 } from '../app/static/js/features/style15.js';
+import { suggestedBreak, reminder15 } from '../app/static/js/features/layout15.js';
+test('Organizer-only, local and conflicting changes are classified separately', () => {
+  const base = { title: 'Youth', day: '2027-03-11', time: '16:00', location: 'Room A' };
+  const entry = { ...base, id: 'A', source: 'Spring', title: 'Youth group', time: '17:00' };
+  const local = {
+    title: 'Young adults',
+    startDate: base.day,
+    startTime: base.time,
+    location: 'Room B',
+    info: { importKey: 'A', list14: entry.source, lastImport15: base },
+  };
+  const diff = comparison(local, entry);
+  assert.deepEqual(
+    diff.filter((x) => x.accept).map((x) => x.key),
+    ['time'],
+  );
+  assert.deepEqual(
+    diff.filter((x) => x.conflict).map((x) => x.key),
+    ['title'],
+  );
+  assert.ok(diff.find((x) => x.key === 'location' && !x.accept && !x.conflict));
+  assert.ok(comparison(local, { ...entry, source: 'Other' }).every((x) => !x.accept));
+});
+test('Cell rectangles respect visible boundaries, AM/PM and invalid hours', () => {
+  assert.deepEqual(
+    parseBlock('Room\t1:30 pm\t7 PM\r\nLab\t9 AM\t12 PM', 0, 1, 2).map((c) => c.v),
+    ['Room', '13:30', '19:00', 'Lab', '09:00', '12:00'],
+  );
+  assert.throws(() => parseBlock('Room\nLab', 1, 1, 2));
+  assert.throws(() => parseBlock('25:60', 0, 2, 1));
+  assert.throws(() => parseBlock('A\t10 AM\nB', 0, 1, 5));
+});
+test('Swap preserves program duration, theme and linked reminders, rejects leaving month', () => {
+  const e = programMonth().events[0];
+  const a = { event: e, occurrenceDate: e.startDate },
+    b = { event: { id: 'b', startDate: '2027-03-20', endDate: '2027-03-20' }, occurrenceDate: '2027-03-20' };
+  const child = { id: 'child', startDate: '2027-03-10', endDate: '2027-03-10', info: { parent: e.id } };
+  const { targets, linked } = swapPlan(a, b, '2027-03', [e, b.event, child]);
+  assert.equal(targets[0].next.endDate, '2027-03-23');
+  assert.equal(targets[0].next.info.program.theme, 'plum');
+  assert.equal(linked[0].next.startDate, '2027-03-17');
+  assert.equal(targets[1].next.startDate, e.startDate);
+  assert.throws(() => swapPlan(a, { ...b, occurrenceDate: '2027-03-30' }, '2027-03', []));
+});
+test('Link refresh protects date-specific changes and fixed hours', () => {
+  const rows = {
+    0: { start: '09:00', venue: 'Main', more: [{ start: '15:00', activity: 'Meal' }] },
+    14: { start: '10:00', fixed: true },
+  };
+  const saved = linkedSchedule(rows, 0, [7, 14], 'a').next;
+  saved[7].venue = 'Annex';
+  saved[0].start = '08:30';
+  saved[0].venue = 'Hall';
+  saved[0].more[0].activity = 'Tea';
+  const updated = refreshLinks(saved);
+  assert.deepEqual(updated.updates, [7, 14]);
+  assert.equal(updated.next[7].start, '08:30');
+  assert.equal(updated.next[7].venue, 'Annex');
+  assert.equal(updated.next[7].more[0].activity, 'Tea');
+  assert.equal(updated.next[14].start, '10:00');
+  assert.equal(updated.next[14].venue, 'Hall');
+  assert.deepEqual(refreshLinks(updated.next).updates, []);
+});
+test('Copy and move retain session spacing, block fixed sessions including overnight', () => {
+  const rows = {
+    0: { start: '12:30', end: '13:30', track: 'A', more: [{ start: '13:50', end: '14:30', track: 'B' }] },
+    2: { start: '11:00', end: '12:00', fixed: true },
+  };
+  const go = (k, t, copy) => blockTransfer(rows, {}, 0, [0, 1], k, t, copy).next;
+  const result = go(1, '09:00', false);
+  assert.ok(result[0].gap);
+  assert.equal(result[1].more[0].start, '10:20');
+  assert.equal(result[1].more[0].end, '11:00');
+  assert.equal(result[1].more[0].track, 'B');
+  assert.deepEqual(go(1, '09:00', true)[0], rows[0]);
+  assert.throws(() => go(2, '10:00', false), /Fixed time/);
+  rows[2].start = '00:10';
+  assert.throws(() => go(1, '22:30', false), /Fixed time/);
+});
+test('Simultaneous tracks share hours only while they match, with shared meals separate', () => {
+  const when = '7 PM–8 PM EST',
+    a = { track: 'A', startTime: '19:00', endTime: '20:00', activity: 'Art', when, location: 'Hall A' },
+    b = { ...a, track: 'B', location: 'Hall B' },
+    meal = { when, detail: 'Dinner' };
+  const text = trackText([a, b, meal]);
+  assert.equal(text.split(when).length, 2);
+  assert.match(text, /Hall A.*\n.*Hall B\nDinner/);
+  assert.equal(trackText([a, { ...b, when: 'Later' }, meal]), null);
+});
+test('Only active dates and public milestones survive in a nonconsecutive program', () => {
+  const doc = programMonth(),
+    e = doc.events[0];
+  doc.community = true;
+  Object.assign(e.info.program, {
+    separate15: true,
+    numbering: 'active',
+    lane15: 3,
+    days: {
+      0: { milestone15: 'Open' },
+      1: { gap: true, unused15: true },
+      2: { private: true, milestone15: 'Staff' },
+      3: { milestone15: 'Close' },
+    },
+  });
+  const rows = makeSchedule(doc);
+  assert.equal(rows[e.startDate][0].milestone15, 'Open');
+  assert.ok(!rows['2027-03-14']?.length);
+  assert.ok(!rows['2027-03-15']?.[0]?.milestone15);
+  assert.equal(rows[e.endDate][0].dayNumber, 2);
+  const runs = [
+    { item: rows[e.startDate][0], col: 0, last: 4, desired: 2 },
+    { item: { seriesKey: 'other' }, col: 0, last: 3 },
+  ];
+  packWeek(runs);
+  assert.deepEqual(
+    runs.map((x) => x.lane),
+    [2, 0],
+  );
+});
+test('Locked colors stay fixed and identical styles group independently of label', () => {
+  const a = { color: '#006858', pattern: 'stripes', name: 'First' },
+    b = { color: '#663388', pattern: 'dots' };
+  assert.equal(styleKey(a), styleKey({ ...a, name: 'Other' }));
+  assert.notEqual(styleKey(a), styleKey({ ...a, inkPattern: 'dots' }));
+  const graph = overlaps15({ x: [{ seriesKey: 'a' }, { seriesKey: 'b' }], y: [{ seriesKey: 'c' }] });
+  const out = suggestions15(
+    graph,
+    new Map([
+      ['a', a],
+      ['b', a],
+    ]),
+    new Set(['a']),
+    [a, b],
+  );
+  assert.equal(out.get('a'), a);
+  assert.equal(out.get('b').color, b.color);
+  assert.ok(!out.has('c'));
+});
+test('Page splits use whole weeks and protected details keep the public room and hours', () => {
+  const doc = programMonth(),
+    e = doc.events[0];
+  doc.community = true;
+  const id = makeSchedule(doc)[e.startDate][0].seriesKey;
+  doc.fit15 = { [id]: ['title', 'time', 'room', 'appendix'] };
+  e.info.short = 'Abbrev';
+  e.info.room = 'Room 42';
+  doc.compact = { [id]: 'Compact' };
+  const rows = makeSchedule(doc),
+    it = rows[e.startDate][0];
+  assert.equal(it.short, e.title);
+  assert.match(it.printDetail, /6:00 PM EST.*Room 42.*itinerary/);
+  assert.doesNotMatch(it.printDetail, /Arrivals/);
+  assert.match(reminder15(it, 'Mar 13'), /Mar 13.*6:00 PM EST.*Main hall/);
+  assert.equal(
+    suggestedBreak(
+      Array.from({ length: 28 }, (_, i) => String(i)),
+      {},
+    ),
+    14,
+  );
+});

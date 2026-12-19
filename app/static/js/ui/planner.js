@@ -65,7 +65,8 @@ export function decorate(chip, it, bar = '') {
    chip.innerHTML=warnings(it)+(it.gameLook==='quiet'?'':matchup(it.event))+'<span class="matchTime">'+time+'</span>'+(it.gameLook==='full'?'<br>':' · ')+esc(label)+(it.urdu?'<span lang="ur" dir="rtl" class="urdu">'+esc(it.urdu)+'</span>':'');
   }
   if (it.event.league) chip.title = it.event.category + ' · ' + it.when + ' · ' + it.location;
-  if (!bar && it.when === 'Time to be announced' && it.event.startDate === it.event.endDate)
+  if(!bar&&it.required15?.includes('room')&&it.event.league)chip.append(' · '+(it.location||it.event.location||''));
+  if (!bar && !it.required15?.includes('time')&&it.when === 'Time to be announced' && it.event.startDate === it.event.endDate)
     chip.innerHTML += ' <span class="tba">· Time TBA</span>';
   if (it.kind === 'Personal') chip.style.backgroundColor = it.color;
  if(!bar&&it.paint)swatch(chip,it.paint);

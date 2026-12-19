@@ -1,3 +1,5 @@
+import {extraFields,readExtras,setExtras,sampleLogo,palette15} from './style15.js';
+import {extras} from '../features/style15.js';
 import { captureSheet } from './community.js';
 import { canvasOf } from './output-tools.js';
 import { gameLabel, matchup } from '../features/team-marks.js';
@@ -235,7 +237,7 @@ export function bindStyles(state, api, selected) {
     const choices = [...themes.map(preset), ...(api.desk.config.customStyles || [])];
     const dialog = panel(
       'Colors & patterns',
-      `<div class="panelActions"><button id="pack13">Color sets & venue symbols</button><button id="orderBands">Banner order & headings</button><button id="styleCheck">Check similar styles</button></div>
+      `<div class="panelActions"><button id="pack13">Color sets & venue symbols</button><button id="orderBands">Banner order & headings</button><button id="styleCheck">Check similar styles</button><button id="palette15">Overlap colors &amp; legend</button></div>
  <div class="sample14"><div class="stylePreview" id="small14"></div><div class="stylePreview" id="styleSample"></div></div><small id="edge14"></small>
  <details><summary>Style sources & individual resets</summary><div id="sources14"></div></details>
  <details><summary>Games on the calendar</summary><div id="gameSamples14"></div></details>
@@ -244,7 +246,7 @@ export function bindStyles(state, api, selected) {
  <label>Legend label<input id="styleName" maxlength="28"></label><label>Color<input id="styleColor" type="color"></label>
  <label>Pattern<select id="stylePattern">${patterns.map((k) => opt(k)).join('')}</select></label>
  <label>Treatment<select id="styleTreatment">${opt('solid', 'Solid') + opt('tint', 'Tint') + opt('outline', 'Outline')}</select></label><label>Placement<select id="stylePlace">${opt('whole', 'Entire bar') + opt('top', 'Top stripe') + opt('left', 'Left tab')}</select></label>
- <label>Size<input id="styleSize" type="range" min="5" max="24"></label><label>Intensity<input id="styleStrength" type="range" min="6" max="55"></label><label title="Patterned edge width, zero uses Placement">Clear text · edge width<input id="styleClearance" type="range" min="0" max="28" value="0"></label></section>
+ <label>Size<input id="styleSize" type="range" min="5" max="24"></label><label>Intensity<input id="styleStrength" type="range" min="6" max="55"></label><label title="Patterned edge width, zero uses Placement">Clear text · edge width<input id="styleClearance" type="range" min="0" max="28" value="0"></label>${extraFields}</section>
  <div class="dualHead"><output id="styleContrast"></output><label><input id="linkStyle13" type="checkbox"> Link to named favorite</label></div>
  <div class="panelActions"><button id="keepStyle">☆ Save favorite</button><button id="paintOnce" title="Double-click to paint repeatedly"><i class="bi bi-brush"></i> Paintbrush</button></div>
  <label>Apply to<select id="targetStyle">${it ? opt('one', it.event.title) : ''}${Object.entries(types)
@@ -292,7 +294,7 @@ export function bindStyles(state, api, selected) {
     el('pack13').onclick = () => paletteDesk(state, api);
     const read = () => {
       const p = Object.fromEntries(props.map((k) => [k.toLowerCase(), el('style' + k).value]));
-      if (el('linkStyle13').checked) p.link = p.name.trim();
+      Object.assign(p,readExtras());if (el('linkStyle13').checked) p.link = p.name.trim();
       return p;
     };
     const preview = () => {
@@ -375,7 +377,8 @@ export function bindStyles(state, api, selected) {
         (k === 'one' ? 'Applies to the entire event.' : 'Month rule · individual styles stay in place.');
       el('resetStyle').textContent = k === 'one' ? 'Use month rule' : 'Remove rule';
     };
-    const fill = (p) => {
+    el('palette15').onclick=()=>palette15(state,api,list);sampleLogo(preview);
+    const fill = (p) => {setExtras(p);
       for (const k of props) el('style' + k).value = p[k.toLowerCase()] ?? (k === 'Treatment' ? 'solid' : 0);
       el('linkStyle13').checked = !!p.link;
       preview();
@@ -407,7 +410,7 @@ export function bindStyles(state, api, selected) {
       if (!p || p.link === undefined) return true;
       const fav = api.desk.config.customStyles?.find((x) => x.name === p.link);
       if (
-        !fav ||
+        !fav ||JSON.stringify(extras(p))!==JSON.stringify(extras(fav))||
         props.some(
           (k) =>
             String(fav[k.toLowerCase()] ?? (k === 'Treatment' ? 'solid' : 0)) !==

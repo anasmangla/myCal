@@ -98,28 +98,7 @@ export function bindItineraries(state, api) {
     who.value = state.filter;
     function draw() {
       root.replaceChildren();
-      const map = {},
-        rows = [],
-        filter = who.value;
-      for (let day = e.startDate; day <= e.endDate; day = shift(day, 1)) {
-        const m = day.slice(0, 7);
-        if (!map[m]) {
-          const base = m === state.doc.month ? state.doc : months.get(m) || { ...state.doc, month: m };
-          const copy = api.publicCopy(base, false, false);
-          map[m] = makeSchedule(copy, filter);
-        }
-        const d = e.info?.program?.days?.[offsetOf(e.startDate, day)];
-        if (d?.gap && !d.private) {
-          rows.push([day, '', 'Planned break', '', false]);
-          continue;
-        }
-        const x = map[m][day]?.find((v) => v.seriesKey === it.seriesKey);
-        if (!x) continue;
-        for (const s of [...(x.sessions || [])].sort((a, b) => a.startTime.localeCompare(b.startTime))) {
-          if (s.private || s.hidden) continue;
-          rows.push([day, s.when, s.activity || e.title, s.location, s.cancelled]);
-        }
-      }
+      const rows=itineraryRows(state,api,it,months,who.value);
       const active = rows.some((r) => r[1] || r[2] !== 'Planned break');
       go.disabled = !active;
       if (!active) {
@@ -161,4 +140,28 @@ export function bindItineraries(state, api) {
       }
     };
   };
+}
+
+export function itineraryRows(state,api,it,months,filter){const e=it.event;const map={},rows=[];
+      for (let day = e.startDate; day <= e.endDate; day = shift(day, 1)) {
+        const m = day.slice(0, 7);
+        if (!map[m]) {
+          const base = m === state.doc.month ? state.doc : months.get(m) || { ...state.doc, month: m };
+          const copy = api.publicCopy(base, false, false);
+          map[m] = makeSchedule(copy, filter);
+        }
+        const d = e.info?.program?.days?.[offsetOf(e.startDate, day)];
+        if(d?.unused15&&d.gap)continue;
+        if (d?.gap && !d.private) {
+          rows.push([day, '', 'Planned break', '', false]);
+          continue;
+        }
+        const x = map[m][day]?.find((v) => v.seriesKey === it.seriesKey);
+        if (!x) continue;
+        for (const s of [...(x.sessions || [])].sort((a, b) => a.startTime.localeCompare(b.startTime))) {
+          if (s.private || s.hidden) continue;
+          rows.push([day, s.when, s.activity || e.title, s.location, s.cancelled]);
+        }
+      }
+return rows
 }

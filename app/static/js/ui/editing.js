@@ -1,3 +1,4 @@
+import {menuSearch} from './desk15.js';
 import {scopePreview} from './workspace14.js';
 import {mapping,remap,schedules} from './session-tools.js';
 import {singleDay} from '../features/program.js';
@@ -162,6 +163,9 @@ export function bindEditing(state, api) {
   api.run = (action, it, dropDate) => {
     dismiss();
     close();
+    if(action==='deadline15')return api.deadline15(it);
+    if(action==='moveOne15'||action==='moveAll15'){if(api.editable())datePicker(state,api,it,action==='moveOne15'?'single':'all',false);return}
+    if(action==='session15'){if(!api.editable())return;api.programDialog(it);el('programQuick')?.querySelector('.openGrid13')?.click();document.querySelector('.matrix13 [data-i="'+Math.round((Date.parse(it.occurrenceDate)-Date.parse(it.event.startDate))/86400000)+'"] [data-field=start]')?.focus();return}
     if(action==='special14')return api.special14(it,copied);
     if(action==='hold14')return api.hold14(it);
     if(action==='exclude14')return api.tools.exclusions14(it);
@@ -206,7 +210,7 @@ export function bindEditing(state, api) {
     if(target==='next')return api.toNext(it);
     if (it.occurrenceDate === target || !target.startsWith(state.doc.month)) return;
     dismiss();
-    const others = (state.rows[target] || []).filter((x) => x.seriesKey !== it.seriesKey);
+    const others = (state.rows[target] || []).filter((x) => x.seriesKey !== it.seriesKey).sort((a,b)=>Number(!!a.program)-Number(!!b.program));
     const repeated = moreThanOne(it);
     const src = builtin(it) ? api.original(it, 'all') : it.event;
     const delta = (Date.parse(target) - Date.parse(it.occurrenceDate)) / 86400000;
@@ -226,13 +230,13 @@ export function bindEditing(state, api) {
           : ''
       }
       <div id="dropMapping" hidden></div><p>Move changes the date. Duplicate keeps the original and adds a copy.</p>
-      <div class="panelActions"><button id="dropCancel">${glyph('x-lg')} Cancel</button><button id="dropDuplicate">${glyph('copy')} Duplicate</button><button id="dropMove" class="primary">${glyph('calendar-event')} Move</button></div></div>`,
+      <div class="panelActions"><button id="dropCancel">${glyph('x-lg')} Cancel</button>${others.length?'<button id="dropSwap15">Swap…</button>':''}<button id="dropDuplicate">${glyph('copy')} Duplicate</button><button id="dropMove" class="primary">${glyph('calendar-event')} Move</button></div></div>`,
     );
     const dropMap=el('dropMapping'),srcDays=it.program?schedules(src.info?.program?.days||{},src.labels):{};
  dropMap.innerHTML=mapping(src.startDate,from,to,srcDays,true);
  const getDays=remap(dropMap,src.startDate,from,to,srcDays);
  if(el('dropSeries'))el('dropSeries').onchange=e=>dropMap.hidden=!e.target.checked;
- el('dropCancel').onclick = close;
+ if(el('dropSwap15'))el('dropSwap15').onclick=()=>api.swap15(it,others);el('dropCancel').onclick = close;
     el('dropCancel').focus({ preventScroll: true });
     for (const id of ['dropDuplicate', 'dropMove'])
       el(id).onclick = () => {
@@ -263,6 +267,9 @@ export function bindEditing(state, api) {
       ${it.program?item('program','palette','Multi-day layout &amp; days'):''}
       ${it.program&&!it.event.info?.cancelled?item('cancelDay','calendar-minus',(it.session.dayOff?'Reinstate ':'Cancel ')+shortDate(it.occurrenceDate)+' only'):''}
       ${item('move', 'calendar-event', 'Move to another date')}
+      ${n>1?item('moveOne15','calendar-day','Move this date · 1 date')+item('moveAll15','calendar-range','Move series · '+n+' dates this month'):''}
+      ${it.program?item('session15','clock','Move a session · 1 session'):''}
+      ${item('deadline15','bell','Private confirmation deadline')}
       ${item('duplicate', 'copy', 'Duplicate on a date')}
       ${item('copy', 'clipboard', 'Copy for pasting')}${copied?item('special14','clipboard-check','Paste selected fields…'):''}
       ${it.program?item('itinerary14','file-pdf','Program itinerary…'):''}${it.program&&it.event.endDate>it.event.startDate?item('split14','scissors','Split before a date…'):''}
@@ -278,7 +285,8 @@ export function bindEditing(state, api) {
       ${!builtin(it) ? item('hide', 'eye-slash', n>1?'Hide from copy · choose dates…':'Hide from copy · omit entry') : ''}
       ${item('remove', builtin(it) ? 'eye-slash' : 'trash3', builtin(it) ? (n>1?'Hide from copy · choose dates…':'Hide from copy · omit entry') : n>1?'Delete one date or series ('+n+' here)…':'Delete local event')}
       <small class="scopeHint">Hide omits the entry. Restore in Hidden items.${builtin(it)?'':' Delete moves a local entry to Deleted events.'}</small>`;
-    api.pinMenu(menu);menu.querySelectorAll('[data-act]').forEach((b) => (b.onclick = () => api.run(b.dataset.act, it)));
+    menu.querySelectorAll('[data-act$="15"]:not([data-act="deadline15"])').forEach(n=>n.dataset.find15='yes');
+    api.pinMenu(menu);menuSearch(menu,it,n);menu.querySelectorAll('[data-act]').forEach((b) => (b.onclick = () => api.run(b.dataset.act, it)));
     if(it.program)for(const b of menu.querySelectorAll('[data-act="cancelDay"],[data-act="cancel"],[data-act="program"]')){
       const clear=()=>document.querySelectorAll('.scopeDate14').forEach(n=>n.classList.remove('scopeDate14'));
       b.onmouseleave=b.onblur=clear;

@@ -1,3 +1,4 @@
+import {selectTray} from './desk15.js';
 import { el, esc, panel, close } from './planner.js';
 import { shortDate, longDate, clock, shift, makeSchedule } from '../features/schedule.js';
 import { ordered, series } from '../features/planning.js';
@@ -91,7 +92,7 @@ export function bindDesk(state, api) {
     el('yearOverview').title = 'View all of ' + month.slice(0, 4);
     const list = selection(),
       keys = new Set(list.map((it) => it.seriesKey));
-    for (const k of selected) if (!keys.has(k)) selected.delete(k);
+
     const occurrences = new Set(
       ordered(state.rows)
         .filter((i) => keys.has(i.seriesKey))
@@ -170,7 +171,7 @@ export function bindDesk(state, api) {
       parse();
       q.focus();
     }
-    api.refineSelection?.(bar,list,quick);if (api.checkActive?.()) api.renderChecks();
+    api.refineSelection?.(bar,list,quick);selectTray(state,api,selected,list,update);if (api.checkActive?.()) api.renderChecks();
   }
   grid.addEventListener('select-strip',({detail})=>{quick=null;if(selected.has(detail))selected.delete(detail);else selected.add(detail);update()});api.selection13=selection;api.chooseEvents=items=>{quick=null;selected.clear();items.forEach(it=>selected.add(it.seriesKey));update()};api.updateDesk = update;
   api.exitDesk = () => {

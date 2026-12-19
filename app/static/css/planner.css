@@ -4360,3 +4360,481 @@ body:is(.drafting, .checkingMonth) #day14 {
   background: #bfeae1;
   color: #113c39;
 }
+/* Desktop 15 */
+#trace15 {
+  position: sticky;
+  top: 0;
+  z-index: 19;
+  min-height: 24px;
+  padding: 3px 10px;
+  background: #f1f7f6;
+  color: #2c5260;
+  font-size: 12px;
+  font-weight: 650;
+}
+#trace15:empty:before {
+  content: 'Ctrl-click blank dates to build one program · Click an event count to choose an entry';
+}
+#calendarSheet .rowGuide15 {
+  box-shadow:
+    inset 0 2px #93ccc0,
+    inset 0 -2px #93ccc0;
+}
+#calendarSheet .colGuide15 {
+  outline: 1px solid #84c2bd;
+  outline-offset: -1px;
+}
+#calendarSheet .cross15 {
+  outline: 3px solid #087767;
+  outline-offset: -3px;
+}
+#calendarSheet .heading15 {
+  background: #007462 !important;
+}
+#calendarSheet .rowGuide15[data-week15]:not([data-week15=''])::after {
+  content: attr(data-week15);
+  position: absolute;
+  bottom: 1px;
+  left: 2px;
+  color: #076857;
+  font-size: 10px;
+  background: #ecf7f3;
+  padding: 1px 3px;
+  pointer-events: none;
+}
+#calendarSheet .hover15 {
+  outline: 3px solid #f2a338 !important;
+  outline-offset: -2px;
+}
+#calendarSheet .count15 {
+  font: 600 11px/1.1 system-ui;
+  border: 0;
+  background: #edf4f6;
+  color: #345665;
+  border-radius: 5px;
+  padding: 3px 5px;
+  cursor: pointer;
+}
+#calendarSheet .count15:hover {
+  background: #006858;
+  color: white;
+}
+#stack15 {
+  position: fixed;
+  z-index: 1042;
+  width: 340px;
+  max-height: 65vh;
+  background: white;
+  overflow: auto;
+  padding: 12px;
+  border: 1px solid #c3d7df;
+  border-radius: 10px;
+  box-shadow: 0 15px 34px #0f2a4233;
+}
+#stack15 > button {
+  display: grid;
+  width: 100%;
+  border: 0;
+  background: white;
+  text-align: left;
+  font: 14px system-ui;
+  padding: 9px;
+  gap: 4px;
+  color: #163b55;
+}
+#stack15 > button:hover,
+#stack15 > button:focus {
+  background: #e5f6f2;
+}
+#stack15 small {
+  color: #476777;
+}
+#eventContextMenu [hidden],
+#tray15[hidden],
+#dates15[hidden] {
+  display: none !important;
+}
+.searchMenu15 {
+  position: sticky;
+  top: -6px;
+  z-index: 2;
+  padding: 6px;
+  background: white;
+}
+.searchMenu15:after {
+  content: attr(data-no);
+  display: block;
+  font-size: 13px;
+  color: #79420a;
+}
+#find15 {
+  font: 14px system-ui;
+  color: #123548;
+  width: 100%;
+  border: 1px solid #aac1cb;
+  border-radius: 6px;
+  padding: 7px 9px;
+}
+#divider15 {
+  display: none;
+  touch-action: none;
+}
+body.pinned14:not(.drafting, .checkingMonth) {
+  --drawer: var(--daySize15);
+  --drawerScale: var(--dayZoom15) !important;
+}
+body.pinned14:not(.drafting, .checkingMonth) #divider15 {
+  display: block;
+  position: fixed;
+  right: calc(var(--daySize15) - 4px);
+  top: 0;
+  bottom: 0;
+  width: 9px;
+  background: linear-gradient(90deg, transparent 30%, #b9d4d7 30% 64%, transparent 64%);
+  z-index: 1024;
+  cursor: col-resize;
+}
+body.pinned14:not(.drafting, .checkingMonth) #divider15:hover {
+  background: #0c8573;
+}
+body.pinned14.dockLeft15:not(.drafting, .checkingMonth) #divider15 {
+  right: auto;
+  left: calc(var(--daySize15) - 4px);
+}
+body.pinned14.dockLeft15:not(.drafting, .checkingMonth) #day14 {
+  right: auto;
+  left: 0;
+}
+body.pinned14.dockLeft15:not(.drafting, .checkingMonth) .app-shell {
+  padding: 8px 18px 25px calc(var(--daySize15) + 18px);
+}
+#tray15,
+#dates15 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  background: white;
+  padding: 9px 12px;
+  font-size: 13px;
+  border: 1px solid #ccdedf;
+  border-radius: 9px;
+  margin-bottom: 8px;
+}
+:is(#tray15, #dates15) button,
+#stack15 .line14 button {
+  font: 600 13px system-ui;
+  color: #145246;
+  background: #edf9f4;
+  border: 1px solid #b8dcd4;
+  padding: 5px 8px;
+  border-radius: 6px;
+}
+#tray15 .masked15,
+.dispute15,
+.late15 {
+  color: #7b3a08 !important;
+  background: #fff0d3 !important;
+}
+#tray15 .primary,
+#dates15 .primary {
+  background: #006858;
+  color: white;
+}
+.diff15 {
+  font-size: 13px;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.diff15 td,
+.diff15 th {
+  padding: 5px;
+  border-bottom: 1px solid #dde8ea;
+  text-align: left;
+}
+.diff15 label {
+  display: flex !important;
+  align-items: center !important;
+  gap: 6px;
+  flex-direction: row !important;
+}
+.bulk15 {
+  display: grid;
+  grid-template-columns: 110px 130px 1fr;
+  gap: 8px;
+  align-items: center;
+  margin: 8px 0;
+}
+.fillCell15 {
+  position: relative;
+  min-width: 0;
+  display: block;
+}
+.fillCell15 input {
+  width: 100%;
+  min-width: 0;
+}
+.grip15 {
+  position: absolute;
+  bottom: -2px;
+  right: -2px;
+  width: 11px;
+  height: 11px;
+  border: 1px solid white;
+  border-radius: 2px;
+  background: #077563;
+  cursor: crosshair;
+  touch-action: none;
+}
+.grip15:hover {
+  background: #cc671d;
+}
+.block15 {
+  outline: 2px solid #047264 !important;
+  background: #dcf7ee !important;
+}
+.clip15 {
+  max-height: 22vh;
+  overflow: auto;
+  background: #f3f7f9;
+  padding: 10px;
+}
+#paste15:not(:empty) {
+  background: #eff7f5;
+  padding: 9px;
+}
+#day14 .nav14 {
+  position: sticky;
+  top: 49px;
+  z-index: 2;
+  background: white;
+}
+@media print {
+  #trace15,
+  #stack15,
+  #divider15,
+  #tray15,
+  #dates15,
+  .count15 {
+    display: none !important;
+  }
+  #calendarSheet :is(.rowGuide15, .colGuide15, .cross15) {
+    outline: none;
+    box-shadow: none;
+  }
+  #calendarSheet .rowGuide15:after {
+    display: none;
+  }
+}
+
+#calendarSheet .pickedDate15,
+.tracks14 button.selectedBlock15 {
+  outline: 3px solid #127a69 !important;
+  outline-offset: -4px;
+  background-color: #e4f5ec !important;
+  color: #17363d !important;
+}
+#dates15:not([hidden]),
+#follows15,
+#blocks15 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 6px;
+}
+#dates15 {
+  background: #f0faf6;
+  border-bottom: 1px solid #b9d2c9;
+}
+.programBand.marks15 {
+  padding-bottom: 16px !important;
+}
+.tick15 {
+  position: absolute;
+  bottom: 1px;
+  line-height: 13px;
+  font-size: 10px;
+  white-space: nowrap;
+  text-align: center;
+  pointer-events: none;
+}
+.times15 .sessionPiece {
+  white-space: pre-line !important;
+}
+.matrixBar {
+  flex-wrap: wrap;
+}
+
+#logo15 {
+  grid-column: 1/-1;
+}
+#sampleLogo15 {
+  cursor: crosshair;
+  border: 1px solid #afc6c9;
+  background: white;
+}
+#tones15 button,
+#header15 button {
+  padding: 9px;
+  border-radius: 6px;
+  border: 1px solid #a8b1be;
+  margin: 2px;
+  font-size: 12px;
+}
+#overlaps15 .styledItem,
+[data-sample15] {
+  padding: 6px 9px;
+  border-radius: 5px;
+  font-size: 12px;
+  min-width: 95px;
+  position: relative;
+}
+#overlaps15 .line14 {
+  display: grid;
+  grid-template-columns: 64px 1fr 136px 14px 136px 60px;
+  align-items: center;
+}
+
+.calendar-sheet.split15 .event-chip,
+.calendar-sheet.split15 .month-grid button.programBand {
+  font-size: max(10pt, calc(var(--calendar-event-font-size) + 1.45pt)) !important;
+}
+.calendar-sheet.split15 .day-number {
+  font-size: 12pt;
+}
+.notice15 {
+  margin: 4px;
+  background: #eef7f4;
+  border-left: 4px solid #007861;
+  padding: 7px 11px;
+  color: #153c47;
+  line-height: 1.24;
+  font-size: 11.5pt;
+  z-index: 5;
+  align-self: center;
+  position: relative;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.notice15.footer15 {
+  margin: 4px 0;
+  font-size: 10pt;
+}
+.pageDesk15,
+.caption15 {
+  display: grid;
+  grid-template-columns: minmax(345px, 31%) minmax(0, 1fr);
+  gap: 18px;
+  height: 76vh;
+  color: #19374b;
+}
+.pageDesk15 aside,
+.pageDesk15 main,
+.captionRows15,
+#weeks15 {
+  overflow: auto;
+  min-width: 0;
+  padding: 5px 10px;
+}
+.pageDesk15 main {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  background: #f1f5f7;
+  border-radius: 9px;
+}
+.pageDesk15 summary {
+  font-weight: 700;
+  padding: 10px 0;
+  color: #006858;
+}
+.pageDesk15 aside > label,
+.captionRows15 label {
+  display: block;
+  margin-top: 9px;
+}
+.pageDesk15 textarea,
+.caption15 textarea {
+  display: block;
+  width: 100%;
+  margin: 5px 0 10px;
+  padding: 7px;
+  border: 1px solid #b3c9cd;
+  border-radius: 6px;
+}
+.pageDesk15 #fit15 section,
+.captionRows15 label {
+  padding: 9px 4px;
+  border-bottom: 1px solid #dbe6e9;
+  font-size: 13px;
+}
+#fit15 b,
+#fit15 small {
+  display: block;
+}
+#fit15 label {
+  margin: 4px 10px 3px 0;
+}
+#result15 {
+  color: #244a5d;
+  font-size: 14px;
+  max-height: 130px;
+  overflow: auto;
+}
+#sheets15 {
+  overflow: auto;
+  flex: 1;
+}
+#sheets15 canvas,
+#weeks15 canvas {
+  display: block;
+  width: 100%;
+  margin: 7px auto 17px;
+  box-shadow: 0 2px 5px #16263822;
+  cursor: zoom-in;
+}
+#sheets15 .actual15 {
+  width: 160%;
+  cursor: zoom-out;
+}
+#weeks15 {
+  max-height: 73vh;
+  min-width: 800px;
+}
+#weeks15 canvas {
+  cursor: default;
+}
+#weeks15 label {
+  padding: 6px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.caption15 {
+  grid-template-columns: 1.2fr 1fr;
+  height: auto;
+}
+.captionRows15 {
+  max-height: 56vh;
+}
+
+.lowInk13 .inkStyle15 > .motifTab {
+  display: block !important;
+  background-color: transparent !important;
+}
+.lowInk13 .inkStyle15:has(.motifTab.top) {
+  padding-top: 6px !important;
+}
+.inkStyle15 > .motifTab.top {
+  background-repeat: repeat-x;
+}
+#stack15 small {
+  display: block;
+}
+.programSample:has(.motifTab) {
+  position: relative;
+}
+.programSample:has(.motifTab) u {
+  display: none;
+}

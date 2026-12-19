@@ -1,3 +1,4 @@
+import {bindLayouts} from './layout15.js';
 import { readPreference, savePreference } from '../storage/cloud.js';
 import { bindDelivery } from './delivery14.js';
 import { chooseNote } from './proof14.js';
@@ -67,18 +68,19 @@ export function bindExport(state, api) {
       </div>
       <div class="releaseSettings">
        <div class="editionHead"><b>${esc(stem)}</b>${control('openFiles', 'Files', 'archive')}</div>
-       <small>Public events only · Eastern time</small>
+       <div class="tools14"><button id="proofBack15" title="Previous place">←</button><button id="proofNext15" title="Next place">→</button><small>Public events · Eastern time</small></div>
        <div id="previousWarning" hidden></div>
        <div class="presetLine"><select id="presetPick" aria-label="Export preset"><option value="">Choose a preset…</option>${presets.map((p, i) => option(i, p.name)).join('')}</select>${control('savePreset', 'Save', 'bookmark-plus')}</div>
        <label>Audience<select id="proofAudience">${audiences.map((a) => option(a.key, a.name, opts.filter)).join('')}</select></label>
        <label>Game detail<select id="gameLook14">${option('full', 'Team names and logos', opts.gameLook) + option('compact', 'Abbreviations and small logos', opts.gameLook) + option('quiet', 'Quiet text', opts.gameLook)}</select></label>
        <div class="proofChecks">${check('copyNhl', 'Sabres', opts.leagues.includes('nhl'))}${check('copyNfl', 'Bills', opts.leagues.includes('nfl'))}${check('gameMarks13', 'Team logos', opts.gameMarks !== false)}${check('bilingual', 'English + Urdu', opts.bilingual)}${check('mono', 'Grayscale', opts.gray)}${check('copyImages', 'Public images', opts.images)}</div>
        <div class="proofOptions">${control('printLabels', 'Print titles & Urdu')}${control('printCopy', 'Print options')}</div>
+       <div class="proofTools">${control('layout15','Page layout & itineraries','layout-split')+control('caption15','Caption','chat-left-text')+control('proofWeeks15','Check weeks','calendar-check')}</div>
        <details id="monthly14"><summary>Monthly delivery &amp; review</summary><div class="proofTools">
        ${check('noteMode14', 'Click a printed detail to move it to a note', false)}
        ${control('clearNotes14', 'Restore all notes to grid') + control('compare14', 'Letter vs. A4', 'layout-split') + control('proofread14', 'Check printed words', 'spellcheck') + control('weeks14', 'Review weekly images', 'images') + control('queue14', 'Delivery checklist & changes', 'list-check')}</div></details>
        <details id="press13"><summary>Print style, links &amp; sharing size</summary><div class="proofTools">
-       ${check('ink13', 'Low-ink PDF · keep PNG colors', opts.lowInk)}${check('wrapMode', 'Click a title on the proof to set a line break', false)}
+       ${check('ink13', 'Black ink PDF · keep PNG colors', opts.lowInk)}${check('wrapMode', 'Click a title on the proof to set a line break', false)}
        ${control('size13', 'Preview PNG or PDF at size', 'zoom-in')}${control('maps13', 'Approve public maps', 'geo-alt')}<small id="mapsSummary"></small></div></details>
        <details id="advancedOutput"><summary>Proof tools &amp; corrections</summary>
        <div class="proofTools">
@@ -174,10 +176,13 @@ export function bindExport(state, api) {
       left: viewport.scrollLeft,
       paper: el('paperOptions').open,
     });
+    const record=()=>{if(root.isConnected)api.rememberProof15(opts,editState())};
+    const nav=()=>{for(const [i,id] of ['proofBack15','proofNext15'].entries()){const b=el(id);b.disabled=!api.trail15()[i];b.onclick=()=>api.jump15(i?1:-1)}};
+    viewport.addEventListener('scroll',()=>{if(!pending&&valid())record()});
     function busy(value) {
       pending = value;
       for (const b of rail.querySelectorAll('button,select,input')) b.disabled = value;
-      el('zoomCopy').disabled = value;
+      if(!value){record();nav()}el('zoomCopy').disabled = value;
       el('checkAudience').disabled = value;
       el('markShared').disabled = value || !exported;
       el('downloadSet').disabled = value || !proof || (hasBatch() && approved.length !== names().length);
@@ -279,7 +284,7 @@ export function bindExport(state, api) {
           if (el('noteMode14').checked) return chooseNote(match, r, opts, change);
           if (el('wrapMode').checked) return chooseBreak(match, opts, change);
           if (!api.editable()) return;
-          const pos = editState(),
+          record();const pos = editState(),
             live = ordered(makeSchedule({ ...state.doc, proofLeagues: opts.leagues }, filter)).find(
               (it) => it.occurrenceKey === r.key,
             );
@@ -538,6 +543,7 @@ export function bindExport(state, api) {
         if (valid()) busy(false);
       }
     }
+    bindLayouts(state,api,opts,()=>proof,stem);
     bindDelivery(state, api, opts, () => proof, change, audiences);
     bindPress(state, api, opts, () => proof, change);
     outputTools(state, api, opts, () => proof, change);
@@ -581,7 +587,7 @@ export function bindExport(state, api) {
       }
     });
     set('zoomCopy', () => {
-      zoom = zoom === 1 ? 1.8 : 1;
+      zoom = zoom === 1 ? 1.8 : 1;record();
       scale();
     });
     set('openFiles', api.openArchive);

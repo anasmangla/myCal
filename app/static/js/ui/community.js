@@ -1,3 +1,4 @@
+import {placeNotice,navAreas} from './pages15.js';
 import {wordBoxes} from './proof14.js';
 import {lowInk} from './palettes.js';
 import {preparePrint,mapRects,addLinks} from './print-geometry.js';
@@ -141,13 +142,14 @@ export function measureProof(node) {
   }
 }
 export async function captureSheet(node, scale = 3, gray = false, options = {}) {
-  const { holder, sheet } = sheetHolder(node, options);
+  const { holder, sheet } = sheetHolder(node, {...options,gray});
   try {
     const { default: html2canvas } = await import('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/+esm');
     await document.fonts.ready;
     await Promise.all([...sheet.querySelectorAll('img')].map((img) => img.decode()));
     fitBands(sheet.querySelector('.month-grid'),!!options.heights?.length);
-    placeKey(sheet,options);const checks = { inventory:inventory(sheet),...proofChecks(sheet), ...layoutMetrics(sheet, options) };
+    const placement15=placeNotice(sheet,options);
+    placeKey(sheet,options);const checks = {placement15,areas15:navAreas(sheet), inventory:inventory(sheet),...proofChecks(sheet), ...layoutMetrics(sheet, options) };
     if(options.wordCheck14){
      checks.words=wordBoxes(sheet);
      for(const n of sheet.querySelectorAll('.event-chip,.weekband,.keyTitle,.keyItem,.footnote14,.observance13'))
@@ -161,7 +163,7 @@ export async function captureSheet(node, scale = 3, gray = false, options = {}) 
       windowWidth: 1300,
       windowHeight: 1000,
     });
-    if (gray) {
+    if (gray||options.inkPage) {
       const mono = document.createElement('canvas');
       mono.width = canvas.width;
       mono.height = canvas.height;

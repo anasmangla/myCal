@@ -1,3 +1,4 @@
+import {special15} from '../features/style15.js';
 import { themes, patterns } from '../features/program.js';
 export const preset = (t) => ({
   name: t[1],
@@ -53,6 +54,10 @@ export function contrast(p) {
     .sort((a, b) => b.ratio - a.ratio)[0];
 }
 export function swatch(n, p, tint = false) {
+  n.querySelectorAll(':scope > .motifTab').forEach(x=>x.remove());
+  if(p.inkPattern)n.dataset.printStyle15=JSON.stringify(p);else delete n.dataset.printStyle15;
+  const symbol=special15.includes(p.pattern);
+  if(symbol)p={...p,place:'top',clearance:0};
   const clearance = Math.max(0, Math.min(28, +p.clearance || 0));
   if (clearance && p.pattern !== 'solid') p = { ...p, place: 'left' };
   n.dataset.motif = p.pattern;
@@ -71,18 +76,24 @@ export function swatch(n, p, tint = false) {
     '<path d="M-1 3L6 9L13 3" stroke="' + ink + '" stroke-width="2.5" fill="none"/>',
     '<path d="M-1 6Q2 0 6 6T13 6" fill="none" stroke="' + ink + '" stroke-width="2.2"/>',
     '<path d="M0 0L12 12M12 0L0 12" stroke="' + ink + '" stroke-width="1.9"/>',
+    '<path d="M6 1L11 6L6 11L1 6Z"/>',
+    '<circle cx="6" cy="6" r="4" fill="none" stroke="'+ink+'" stroke-width="1.6"/>',
+    '<rect x="2" y="2" width="8" height="8" stroke="'+ink+'" fill="none" stroke-width="1.6"/>'
   ][pattern];
   n.style.setProperty('--programColor', c);
   n.style.setProperty('--programTint', `rgba(${r},${g},${b},.1)`);
   const light = ['tint', 'outline'].includes(p.treatment);
-  if (tint && !p.treatment) return;
+  const edge=()=>{if(p.coHost)n.style.setProperty('border-right','4px solid '+p.edgeColor,'important')};
+  if (tint && !p.treatment&&!symbol){edge();return}
   if (light) n.style.setProperty('border', '1.5px solid ' + c, 'important');
   else n.style.removeProperty('border');
+  edge();
+  const h=symbol?Math.round(size*.55)+1:p.place==='top'?5:size,w=symbol?h+Math.min(64,+p.spacing||12):size;
   n.dataset.treatment = p.treatment || 'solid';
   const image = shape
     ? 'url("data:image/svg+xml;base64,' +
       btoa(
-        `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${p.place === 'top' ? 5 : size}" preserveAspectRatio="none" viewBox="0 0 12 12"><g fill="${ink}" opacity="${alpha}">${shape}</g></svg>`,
+        `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" preserveAspectRatio="${symbol?'xMidYMid meet':'none'}" viewBox="0 0 12 12"><g fill="${ink}" opacity="${alpha}">${shape}</g></svg>`,
       ) +
       '")'
     : 'none';
@@ -96,6 +107,8 @@ export function swatch(n, p, tint = false) {
   target.style.backgroundImage = image;
   if (tab && shape) {
     target.className = 'motifTab ' + p.place;
+    if(symbol){target.style.setProperty('height',h+'px','important');target.style.backgroundRepeat='repeat-x';n.style.setProperty('padding-top',h+1+'px','important');n.dataset.symbol15='yes'}
+    else if(n.dataset.symbol15){n.style.removeProperty('padding-top');delete n.dataset.symbol15}
     if (clearance) {
       target.style.setProperty('width', clearance + 'px', 'important');
       n.style.setProperty('padding-left', clearance + 4 + 'px', 'important');

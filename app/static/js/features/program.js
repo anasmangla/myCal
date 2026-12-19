@@ -1,3 +1,6 @@
+import {protect15} from './layout15.js';
+import {styleKey} from './style15.js';
+import {trackText} from './program15.js';
 import { allowedSession, overnightClock, numberDay, detailsFor } from './program-tools.js';
 // Day numbers are offsets from the first date. A move keeps the offsets, a trim keeps the dates.
 export const themes = [
@@ -8,7 +11,7 @@ export const themes = [
   ['berry', 'Berry', '#9a3156', '#fcecf1', 'stripes'],
   ['slate', 'Slate', '#354557', '#eef1f6', 'solid'],
 ];
-export const patterns = ['solid', 'stripes', 'dots', 'double','chevrons','waves','crosshatch'];
+export const patterns = ['solid', 'stripes', 'dots', 'double','chevrons','waves','crosshatch','diamonds','circles','squares'];
 export const layouts = ['banner', 'daily', 'key', 'highlights'];
 export const isRange = (e) => !!(e?.startDate && e.endDate > e.startDate && e.recurrenceType !== 'weekly');
 export const offsetOf = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
@@ -16,6 +19,7 @@ export function programFor(e) {
   const p = e.info?.program || {};
   const theme = themes.find((t) => t[0] === p.theme) || themes[e.source === 'usa-jamaat' ? 1 : 0];
   return {
+    separate15:!!p.separate15,lane15:[1,2,3,4].includes(+p.lane15)?+p.lane15:0,free15:Array.isArray(p.free15)?p.free15:[],tracks15:!!p.tracks15,
     single: p.single === true,
     numbering: p.numbering || 'calendar',
     once: !!p.once,
@@ -101,7 +105,7 @@ export function planDay(it, offset, community, clock, filter = 'All', match = ()
     theme: p.theme,
     pattern: p.pattern,
     strip: p.strip,
-    numbering: p.numbering,
+    numbering: p.numbering,lane15:p.lane15,free15:p.free15,separate15:p.separate15,
     continuation: p.continuation,
   };
   const { num, count } = numberDay(e, offset, p.numbering, filter, match, community);
@@ -165,6 +169,8 @@ export function planDay(it, offset, community, clock, filter = 'All', match = ()
   it.displayText = [e.title, it.detail].filter(Boolean).join(' · ');
   it.gridText = it.short || it.displayText;
   detailsFor(it, p);
+  if(!d.private&&!d.gap&&pieces.some(s=>!s.ordinal&&!s.cancelled))it.milestone15=d.milestone15||'';
+  if(p.tracks15&&!d.cancelled){const text=trackText(pieces);if(text){it.printDetail=text;it.detail=text;it.groupTimes15=true}}
   if (it.summaryHours) {
     const hours=e.startTime?clock(e,it.occurrenceDate):'';
     const spansChange=hours&&clock(e,e.startDate)!==clock(e,e.endDate);
@@ -198,18 +204,18 @@ export function numberKeys(rows, reserved = {}) {
 export function packWeek(runs) {
   const sorted = runs.sort(
     (a, b) =>
-      (a.item.rank ?? 99999) - (b.item.rank ?? 99999) ||
+      (a.desired??99)-(b.desired??99)|| (a.item.rank ?? 99999) - (b.item.rank ?? 99999) ||
       a.col - b.col ||
       b.last - a.last ||
       a.item.seriesKey.localeCompare(b.item.seriesKey),
   );
   const lanes = [];
   for (const r of sorted) {
-    let n = 0;
+    let n = r.desired??0;
     const overlaps = (t) => t.last >= r.col && r.last >= t.col;
-    if (r.item.rank != null) for (const [i, l] of lanes.entries()) if (l.some(overlaps)) n = i + 1;
+    if (r.desired==null&&r.item.rank != null) for (const [i, l] of lanes.entries()) if (l.some(overlaps)) n = i + 1;
     while (lanes[n]?.some(overlaps)) n++;
-    (lanes[n] ??= []).push(r);
+    while(lanes.length<=n)lanes.push([]);lanes[n].push(r);
     r.lane = n;
   }
   return sorted;
@@ -234,13 +240,15 @@ export function arrange(rows, doc, filter) {
     it.paint = info.paint || (!(pr?.styled ?? !!pr?.theme) && !it.event.color && rule) || null;
     if (it.paint?.link && prefs.linkedStyles?.[it.paint.link])
       it.paint = { ...prefs.linkedStyles[it.paint.link], link: it.paint.link };
+    if(it.paint)it.legend15=prefs.alias15?.[styleKey(it.paint)];
+    else if(it.program&&pr?.styled){const t=themes.find(t=>t[0]===it.program.theme)||themes[0];it.legend15=prefs.alias15?.[styleKey({color:t[2],pattern:it.program.pattern})]}
     const mark = (v) => (/^[■●◆▲★⬟◈✚]$/u.test(prefs.symbols?.[v]) ? prefs.symbols[v] : '');
     it.marker = mark(it.location);
     for (const s of it.sessions || []) s.marker = mark(s.location);
     if (it.program) {
       const i = order.indexOf(id);
       if (i >= 0) it.rank = i;
-      if (doc.compact?.[id]) {
+      if (doc.compact?.[id]&&!doc.fit15?.[id]?.length) {
         it.program.layout = 'key';
         it.compact = doc.compact[id];
       }
@@ -255,6 +263,7 @@ export function arrange(rows, doc, filter) {
   }
   for (const it of Object.values(rows).flat())
     if (it.parallel && counts.get(it.parallel).size < 2) delete it.parallel;
+  if(doc.fit15)for(const it of Object.values(rows).flat())protect15(it,doc.fit15[it.seriesKey]);
   numberKeys(rows, prefs.shared?.references?.[filter]);
 }
 export function shiftedDays(days, shift, count, targets = {}) {

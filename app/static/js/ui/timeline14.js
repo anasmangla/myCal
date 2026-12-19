@@ -52,7 +52,7 @@ export function timelineTools(q, show, rows, e, date, n, commit) {
     first = Math.max(0, Math.floor(first / 60) * 60 - 60);
     last = Math.min(2880, Math.ceil(last / 60) * 60 + 60);
     const unit = 100 / (last - first);
-    show(`<div class="tools14"><b>Buffalo time · Drag a session in 15-minute steps or select it to edit.</b><small>Unspecified duration uses a 30-minute preview. Pin fixed times in the table.</small></div>
+    show(`<div class="tools14"><b>Buffalo time · Drag a session in 15-minute steps or select it to edit.</b><small>Ctrl-click several sessions on one date, then use Move / copy block. Unspecified duration uses a 30-minute preview. Pin fixed times in the table.</small></div>
  <div class="tracks14"><div style="min-width:${Math.max(1010, ((last - first) / 60) * 85)}px"><div class="track14 axis14"><b>Date</b><div>${Array.from({ length: (last - first) / 60 }, (_, i) => `<span>${first + i * 60 >= 1440 ? '+1 ' : ''}${label(0, wall(first + i * 60)).replace(/:00| E[SD]T/g, '')}</span>`).join('')}</div></div>
  ${lists
    .map((list, i) => {
@@ -114,6 +114,11 @@ export function timelineTools(q, show, rows, e, date, n, commit) {
         if (!ev.detail) select();
       };
       b.onpointerdown = (ev) => {
+        if(ev.ctrlKey||ev.metaKey){
+         if(t.s.fixed||t.cancelled)return;
+         for(const n of q('.tracks14').querySelectorAll('.selectedBlock15'))if(n.dataset.y!==b.dataset.y)n.classList.remove('selectedBlock15');
+         b.classList.toggle('selectedBlock15');ev.preventDefault();return
+        }
         select();
         b.setPointerCapture(ev.pointerId);
         const x = ev.clientX,

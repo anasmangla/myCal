@@ -1,3 +1,4 @@
+import {compareFields} from './month15.js';
 import { el, esc, panel, close } from './planner.js';
 import { normalizeEvent } from '../models/event-model.js';
 import { makeSchedule, shortDate, today, shift } from '../features/schedule.js';
@@ -165,7 +166,7 @@ export function bindMonthly(state, api) {
       const { rows, missing } = result;
       panel(
         'Review incoming changes',
-        `<p>Uncertain matches start on Hold. For an update, check each field to accept. Styles, notes and privacy stay local. Missing entries stay in place.</p>
+        `<p>Uncertain matches start on Hold. For an update, check the new values to accept. Organizer-only changes start checked. Conflicts and fields with no previous import keep your local value until selected. Styles, notes and privacy stay local. Missing entries stay in place.</p>
  ${rows.map((r, i) => line(`<b>${esc(r.title)}</b> · ${esc(r.id || 'No ID')}<small>${esc([r.day, r.time || 'All day', r.location].filter(Boolean).join(' · '))}</small><div id="fields14${i}"></div>`, r.blocked ? '<b>Excluded by rule</b>' : `<select data-match14="${i}"><option value="">Hold</option><option value="+">Add public</option><option value="-">Add private</option>${[...new Set([r.found, ...r.similar, ...doc.events].filter(Boolean))].map((e) => `<option value="${esc(e.id)}" ${r.exact && e === r.found ? 'selected' : ''}>Update ${esc(e.title)} · ${e.startDate} ${esc(e.startTime)}</option>`).join('')}</select>`)).join('')}
  ${missing.map((e) => line('<b>' + esc(e.title) + '</b> · ' + e.startDate, 'Missing · Keep local')).join('')}
  <div class="panelActions">${action('applyList14', 'Apply selected changes')}</div>`,
@@ -187,16 +188,7 @@ export function bindMonthly(state, api) {
                   : '';
             return;
           }
-          const diff = [
-            ['day', e.startDate],
-            ['time', e.startTime],
-            ['title', e.title],
-            ['location', e.location],
-          ].filter(([k, v]) => r[k] !== undefined && r[k] !== v);
-          box.innerHTML =
-            diff
-              .map(([k, v]) => pick('incoming', i, k, (v || 'Blank') + ' → ' + (r[k] || 'Blank')))
-              .join('') || 'No field changes';
+          compareFields(box,e,r,i);
         };
         sel.onchange();
       }
@@ -229,6 +221,7 @@ export function bindMonthly(state, api) {
                   visibility: sel.value === '-' ? 'private' : 'public',
                 });
             if (e) used.add(e.id);
+            Object.assign(next.info,{lastImport15:{...(e?.info?.importKey===r.id?e?.info?.lastImport15:{}),day:r.day,time:r.time,title:r.title,...(r.location!==undefined?{location:r.location}:{})}});
             Object.assign(next.info, { list14: source, importKey: r.id || next.info.importKey || '' });
             if (JSON.stringify(e) !== JSON.stringify(next)) plan.push({ e, next });
           }

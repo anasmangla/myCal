@@ -96,8 +96,9 @@ export function bindWorkspace(state, api) {
     if (JSON.stringify(saved()) !== JSON.stringify(rev)) savePreference(key(), JSON.stringify(rev));
     el('resume14').hidden = false;
   };
-  const remember = () =>
-    mark({ day, row, all, table: !table.hidden, dock: !dock.hidden, filter: state.filter });
+  api.location15=()=>({ day, row, all, table: !table.hidden, dock: !dock.hidden, filter: state.filter });
+  api.restoreLocation15=p=>{prepare();day=p.day;row=p.row;all=p.all;table.hidden=!p.table;dock.hidden=!p.dock;draw();api.guide15(day)};
+  const remember=()=>{mark(api.location15());api.guide15(day);api.visit15((table.hidden?'Day':'Rows')+' · '+shortDate(day))};
   const items = () => ordered(state.rows);
   const can = (d) => d && d.startsWith(state.doc.month);
   const focus = () => {
@@ -131,7 +132,7 @@ export function bindWorkspace(state, api) {
     document.body.classList.toggle('pinned14', !dock.hidden && state.mode === 'grid');
     dock.hidden ? (el('pin14').ariaPressed = 'false') : (el('pin14').ariaPressed = 'true');
     el('list14').ariaPressed = String(!table.hidden);
-    focus();
+    focus();if(!dock.hidden||!table.hidden)api.guide15?.(day);
   }
   function hide() {
     dock.hidden = table.hidden = true;
@@ -170,7 +171,7 @@ export function bindWorkspace(state, api) {
       const allowed = (i, j) =>
         list[i] && list[j] && layer(list[i]) === layer(list[j]) && layer(list[i]) !== 0;
       const top = dock.scrollTop;
-      dock.innerHTML = `<header><b>Day editor</b><button id="unpin14" aria-label="Close day editor">×</button></header><div class="nav14"><button id="prev14" aria-label="Previous day" ${day.endsWith('-01') ? 'disabled' : ''}>‹</button><strong>${longDate(day)}</strong><button id="next14" aria-label="Next day" ${day === endOfMonth(state.doc.month) ? 'disabled' : ''}>›</button></div>
+      dock.innerHTML = `<header><b>Day editor</b><button id="dock15">Dock left</button><button id="unpin14" aria-label="Close day editor">×</button></header><div class="nav14"><button id="prev14" aria-label="Previous day" ${day.endsWith('-01') ? 'disabled' : ''}>‹</button><strong>${longDate(day)}</strong><button id="next14" aria-label="Next day" ${day === endOfMonth(state.doc.month) ? 'disabled' : ''}>›</button></div>
  <div class="tools14"><button id="new14">＋ Add</button><button id="note14">Notes</button><button id="details14">Day details</button></div>
  <p>${esc(state.dateNotes?.[day] || '')} ${esc(state.doc.cells[day]?.plainText || '')}</p>
  <div class="label14">Print order · Agenda stays chronological</div>
@@ -266,8 +267,9 @@ export function bindWorkspace(state, api) {
     if (!table.hidden) {
       const rows = items().filter((x) => all || x.occurrenceDate === day),
         y = table.scrollTop;
-      table.innerHTML = `<header><b>${all ? 'Month review' : shortDate(day)} · ${rows.length} entries</b><button id="showAll14">${all ? 'Selected day' : 'All dates'}</button><button id="hideTable14">Close</button></header>
+      table.innerHTML = `<header><b>${all ? 'Month review' : shortDate(day)} · ${rows.length} entries</b><button id="sheet15">Edit cells · paste &amp; fill</button><button id="showAll14">${all ? 'Selected day' : 'All dates'}</button><button id="hideTable14">Close</button></header>
  ${rows.map((x) => `<div data-line14="${esc(x.occurrenceKey)}"><button><small>${shortDate(x.occurrenceDate)}</small><b>${esc(x.event.title)}</b><span>${esc(x.when)}</span><span>${esc(x.location)}</span></button><button>Edit</button></div>`).join('') || '<p>No matching entries.</p>'}`;
+      el('sheet15').onclick=()=>api.editCells([...new Map([...rows].reverse().map(it=>[it.seriesKey,it])).values()].reverse());
       table.querySelectorAll('[data-line14]').forEach((n, i) => {
         const it = rows[i];
         n.children[0].onclick = () => {
@@ -355,7 +357,7 @@ export function bindWorkspace(state, api) {
     'keydown',
     (e) => {
       if (
-        dock.hidden ||
+        dock.hidden || e.target.id==='divider15' ||
         e.altKey ||
         e.ctrlKey ||
         e.metaKey ||

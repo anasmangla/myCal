@@ -1,3 +1,4 @@
+import {swatch} from './swatch.js';
 export const mapUrl = (address) =>
   'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(address);
 function textNodes(n) {
@@ -8,6 +9,10 @@ function textNodes(n) {
 }
 export function preparePrint(sheet, options) {
   const grid = sheet.querySelector('.month-grid');
+  if(options.gray||options.inkPage)for(const n of sheet.querySelectorAll('[data-print-style15]')){
+    const p=JSON.parse(n.dataset.printStyle15);
+    n.classList.add('inkStyle15');swatch(n,{...p,pattern:p.inkPattern,inkPattern:'',place:'top',treatment:'outline',strength:65,clearance:0,color:'#172238',edgeColor:'#182233'})
+  }
   if (options.gameMarks === false) sheet.querySelectorAll('.matchMarks').forEach((n) => n.remove());
   if (options.weekDays) {
     const keep = new Set(options.weekDays);
@@ -16,13 +21,15 @@ export function preparePrint(sheet, options) {
         c.remove();
         continue;
       }
-      c.style.gridRow = '1 / 2';
+      const i=Math.floor(options.weekDays.indexOf(c.dataset.date)/7);
+      c.style.gridRow=String(i+1)+' / '+(i+2);
     }
     for (const n of grid.querySelectorAll('.weekband')) {
-      n.style.gridRow = '1 / 2';
-      n.dataset.row = 0;
+      const i=Math.floor(options.weekDays.indexOf(n.dataset.from)/7);if(i<0){n.remove();continue}
+      n.style.gridRow=String(i+1)+' / '+(i+2);
+      n.dataset.row = i;
     }
-    grid.style.gridTemplateRows = 'minmax(0,1fr)';
+    grid.style.gridTemplateRows = 'repeat('+options.weekDays.length/7+',minmax(0,1fr))';
     for (const scale of sheet.querySelectorAll('.dates13')) {
       const dates = [...grid.querySelectorAll('.day-cell[data-in-month=true]')].map(
         (c) => +c.dataset.date.slice(-2),
@@ -33,7 +40,7 @@ export function preparePrint(sheet, options) {
     }
     const label = sheet.querySelector('.calendar-title-editor h2');
     if (label) label.append(' · ' + options.weekLabel);
-    sheet.classList.add('singleWeek13');
+    sheet.classList.add(options.large15?'split15':'singleWeek13');
   }
   const footnotes = new Map();
   for (const n of sheet.querySelectorAll('[data-key]')) {

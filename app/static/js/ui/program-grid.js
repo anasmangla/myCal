@@ -1,3 +1,4 @@
+import {laneFields,scheduleTools} from './program15.js';
 import { timelineTools } from './timeline14.js';
 import { el, esc } from './planner.js';
 import { shift, shortDate, makeSchedule } from '../features/schedule.js';
@@ -11,7 +12,7 @@ import {
 } from '../features/program-tools.js';
 import { expandDay } from '../features/program.js';
 import { appState as state } from '../core/state.js';
-export function gridOptions(data) {
+export function gridOptions(data,e) {
   const select = (k, values) =>
     `<select data-choice="${k}">${values.map(([v, t]) => `<option value="${v}" ${data[k] === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
   return `<button type="button" class="openGrid13 primary"><i class="bi bi-table"></i> All sessions · table, paste & repeat</button>
@@ -24,7 +25,7 @@ export function gridOptions(data) {
  <label>Later weeks <input data-choice="continuation" placeholder="Short title" maxlength="60" value="${esc(data.continuation)}"></label>
  <label><input type="checkbox" data-choice="once" ${data.once ? 'checked' : ''}> Print usual hours & venue once</label>
  <label><input type="checkbox" data-choice="strip" ${data.strip ? 'checked' : ''}> Date strip above grid</label><small>Frees a banner lane in each occupied week. Daily sessions stay in their cells.</small>
- </details>`;
+ ${laneFields(data,e)}</details>`;
 }
 export function openSessions(e, days, apply) {
   const d = document.createElement('dialog');
@@ -45,7 +46,7 @@ export function openSessions(e, days, apply) {
     undo = [],
     queued;
   d.innerHTML = `<header><div><h2>${esc(e.title || 'Program')} · All sessions</h2><small>${esc(first)} – ${esc(e.endDate)} · Buffalo time · Blank fields follow the program. Drag a grip to another date.</small></div><button id="cancel13">Cancel</button></header>
- <div class="matrixBar"><button id="timeline14">Timeline</button><button id="rotate14">Weeks A / B</button><button id="paste13">Paste rows</button><button id="repeat13">Repeat hours</button><button id="undo13">Undo table change</button><span id="default13"></span></div>
+ <div class="matrixBar"><button id="timeline14">Timeline</button><button id="block15">Move / copy block</button><button id="linkDays15">Link schedules</button><button id="markers15">Milestones</button><button id="rotate14">Weeks A / B</button><button id="paste13">Paste rows</button><button id="repeat13">Repeat hours</button><button id="undo13">Undo table change</button><span id="default13"></span></div>
  <section id="tools13" hidden></section><div id="warn13" role="alert"></div>
  <div class="tableScroll"><table><thead><tr><th>Date</th><th>Start</th><th>End</th><th>Next day</th><th>Activity</th><th>Venue</th><th>Audience</th><th>Track</th><th>Fixed</th><th>Private</th><th>Cancel</th><th>Highlight</th><th></th></tr></thead><tbody></tbody></table></div>
  <footer><small>Use Tab to advance. Apply, then save the event to publish your edits to the calendar.</small><button class="primary" id="use13">Apply sessions</button></footer>`;
@@ -89,6 +90,7 @@ export function openSessions(e, days, apply) {
     hide();
     draw();
   };
+  scheduleTools(q,show,()=>rows,e,date,n,commit);
   timelineTools(q, show, () => rows, e, date, n, commit);
   const time = (k, x) => `<input type="time" data-field="${k}" aria-label="${k}" value="${esc(x[k])}">`;
   function draw() {

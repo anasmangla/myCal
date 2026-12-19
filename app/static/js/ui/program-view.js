@@ -1,3 +1,4 @@
+import {styleKey} from '../features/style15.js';
 import { showSession } from '../features/program-tools.js';
 import { drawStrips } from './observance.js';
 import { nearby } from './edges.js';
@@ -7,7 +8,7 @@ import { labelFor, shortDate, localBreak } from '../features/schedule.js';
 import { enableEventDrag } from './drag.js';
 
 function colors(node, it) {
-  if(!it.paint&&['chevrons','waves','crosshatch'].includes(it.program.pattern)&&node.classList.contains('programBand')){
+  if(!it.paint&&['chevrons','waves','crosshatch','diamonds','circles','squares'].includes(it.program.pattern)&&node.classList.contains('programBand')){
  swatch(node,styleOf(it));return}
   if (it.paint) {
     swatch(node, it.paint, !node.classList.contains('programBand'));
@@ -37,6 +38,7 @@ export function dailyChip(node, it) {
   node.dataset.key = it.occurrenceKey;
   if (it.marker && !(it.sessions?.length > 1)) node.append(it.marker + ' ');
   node.title = [it.event.title, it.when, s.activity, s.location].filter(Boolean).join('\n');
+  if(it.groupTimes15)node.classList.add("times15");
   if (it.printDetail != null && !s.dayOff && !it.cancelled) {
     node.append(tag('span', 'sessionPiece', it.printDetail));
     return;
@@ -81,23 +83,25 @@ function drawKey(body, rows, open, context) {
     }
   const paints = new Map();
   for (const x of Object.values(rows).flat())
-    if (x.paint?.name) paints.set(JSON.stringify(x.paint), x.paint);
+    if (x.paint?.name) paints.set(x.legend15?styleKey(x.paint):JSON.stringify(x.paint),x.legend15?{...x.paint,name:x.legend15}:x.paint);
     else if (x.program && x.event.info?.program?.styled) {
       const p = styleOf(x);
-      paints.set(JSON.stringify(p), p);
+      paints.set(x.legend15?styleKey(p):JSON.stringify(p),x.legend15?{...p,name:x.legend15}:p);
     }
   const symbols = new Map();
   for (const it of Object.values(rows).flat())
     for (const x of [it, ...(it.sessions || [])])
       if (x.marker && x.location) symbols.set(x.location, x.marker);
-  if (!entries.size && !paints.size && !symbols.size) return;
+  const milestones=Object.values(rows).flat().filter(x=>x.milestone15&&(x.milestone15.length>8||x.program?.strip));
+  if (!milestones.length&&!entries.size && !paints.size && !symbols.size) return;
   const key = tag('div', 'programKey');
+  if(milestones.length)key.append(tag('div','venueLegend',milestones.map(x=>'▴ '+shortDate(x.occurrenceDate)+' · '+x.event.title+' · '+x.milestone15).join('   /   ')));
   if (symbols.size)
     key.append(tag('div', 'venueLegend', [...symbols].map(([v, m]) => m + ' ' + v).join('   ·   ')));
   if (paints.size) {
     const legend = tag('div', 'styleLegend');
     for (const p of paints.values()) {
-      const node = tag('span', '', p.name);
+      const node = tag('span', '', [p.name,p.coHost].filter(Boolean).join(' + '));
       swatch(node, p);
       legend.append(node);
     }
@@ -236,20 +240,20 @@ export function drawBands(body, weekDates, rows, open, context, drop, decorate, 
       for (const item of rows[day] || []) {
         if (!item.program || item.program.strip) continue;
         const same = (n) => rows[days[n]]?.find((it) => it.seriesKey === item.seriesKey);
-        if (same(col - 1)) continue;
+        if (!item.program.separate15&&same(col - 1)) continue;
         let last = col;
-        while (last < 6 && same(last + 1)) last++;
+        while (!item.program.separate15&&last < 6 && same(last + 1)) last++;
         let ranked=item;
         for(let pos=col;pos<=last;pos++){
           const candidate=same(pos);
           if(candidate?.rank<0){ranked={...item,rank:candidate.rank};break}
         }
-        list.push({ i, col, last, item:ranked, same, days });
+        list.push({i,col,last,item:ranked,same,days,desired:item.program.lane15&&!item.program.free15.includes(days[0])?item.program.lane15-1:null});
       }
     runs.push(...packWeek(list));
   }
   const headings = new Set();
-  for (const { i, col, last, item, same, days, lane } of runs) {
+  for (const { i, col, last, item, same, days, lane,desired } of runs) {
     const btn = tag('button', 'weekband programBand');
     btn.type = 'button';
     btn.style.gridArea = `${i + 1} / ${col + 1} / ${i + 2} / ${last + 2}`;
@@ -261,7 +265,7 @@ export function drawBands(body, weekDates, rows, open, context, drop, decorate, 
       right = end > days[last] && !breaks?.[offsetOf(start, days[last]) + 1]?.gap,
       name =
         (item.parallel && !headings.has(i + '|' + item.parallel) ? item.parallel + ' / ' : '') +
-        (item.compact
+        (item.required15?.includes('title')?item.event.title:item.compact
           ? ''
           : (printed.has(item.seriesKey) && item.program.continuation) ||
             (item.program.continuation ? labelFor(item.event) : item.short || labelFor(item.event)));
@@ -271,12 +275,12 @@ export function drawBands(body, weekDates, rows, open, context, drop, decorate, 
     const where = rangeText(start, end);
     const busy = col === last && rows[days[col]].filter((it) => it.program).length >= 3;
     const dates =
-      localBreak(item.event) || busy || (item.program.numbering === 'none' && col === last)
+      localBreak(item.event) || (busy&&!item.program.separate15) || (item.program.numbering === 'none' && col === last)
         ? ''
         : item.program.numbering === 'active' && (item.activeTotal <= 0||item.dayNumber<1)
           ? ''
           : col === last
-            ? ' · Day ' + item.dayNumber + ' of ' + item.activeTotal
+            ? (item.program.separate15?' · Session ':' · Day ') + item.dayNumber + ' of ' + item.activeTotal
             : item.program.numbering === 'active'
               ? ' · Days ' +
                 item.dayNumber +
@@ -286,8 +290,8 @@ export function drawBands(body, weekDates, rows, open, context, drop, decorate, 
                 item.activeTotal
               : ' · ' + where;
     const number = item.keyNumber ? '#' + item.keyNumber + '  ' : '';
-    const fromBreak = start < days[col] && !left,
-      toBreak = end > days[last] && !right;
+    const fromBreak = !item.program.separate15&&start < days[col] && !left,
+      toBreak = !item.program.separate15&&end > days[last] && !right;
     const usual = firstSeen && item.usual && !item.keyNumber ? ' · ' + item.usual + ' unless noted' : '';
     const bar =
       (left ? '← ' : fromBreak ? '┃ ' : '') +
@@ -345,6 +349,14 @@ export function drawBands(body, weekDates, rows, open, context, drop, decorate, 
       if (!left && !fromBreak) handle(btn, item, 'start');
       if (!right && !toBreak) handle(btn, same(last), 'end');
     }
+    if(desired!=null)btn.dataset.laneLock15='1';
+    for(let pos=col;pos<=last;pos++){
+     const label=same(pos)?.milestone15;if(!label)continue;
+     btn.classList.add('marks15');
+     const tick=tag('span','tick15','▴ '+(label.length>8?shortDate(days[pos]):label));
+     tick.style.left=((pos-col)*100/(last-col+1))+'%';tick.style.width=(100/(last-col+1))+'%';
+     btn.append(tick)
+    }
     body.append(btn);
   }
   drawKey(body, rows, open, context);
@@ -384,7 +396,7 @@ export function fitBands(grid, manual = false) {
       end = 7 * row + Number(last) + 1;
     const offset=-Math.round((Number(b.dataset.phase14)||0)*grid.clientWidth/7);
     for(const tile of [b,...b.querySelectorAll('u,.motifTab')])tile.style.backgroundPositionX=offset+'px';
-    const y = Math.max(...slots.slice(first, end));
+    const y = Math.max(...slots.slice(first, end),b.dataset.laneLock15?+b.dataset.lane*27:0);
     b.style.setProperty('--barY', y + 'px');
     slots.fill(y + height + 3, first, end);
   }

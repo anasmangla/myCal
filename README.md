@@ -1,5 +1,13 @@
 # myCal
 
+## Monthly desktop tools · 181–210
+
+* Right-click an event and type an action. Escape clears the search. The event count on a busy day opens a list. Drag the Day divider or use Dock left. Use the arrows beside Replies to revisit an editor or proof.
+* Ctrl-click events to edit a selection. Rows → Edit cells accepts rectangular pastes and drag-fill. Review the mapping before applying. Dropping an event offers a date swap within the month. Replies tracks private confirmation dates.
+* Ctrl-click dates to make one program with gaps. Under All sessions, use Link schedules for recurring hours and room exceptions. Ctrl-click sessions in Timeline to move or copy a block. Add milestones there and choose steady banner rows and grouped hours in printed details.
+* Styles includes a logo sampler, co-host edge, symbol spacing and a separate black ink pattern. Overlap colors & legend lets you lock existing colors, apply checked suggestions and group labels.
+* Export → Page layout & itineraries opens a separate preview for one or two calendar pages, a public notice, protected wording and optional linked itineraries. Download from this preview to keep those settings. Choose PNG for separate image pages in a ZIP. Check weeks remembers reviewed rows by audience and output format. Caption copies up to three reminders to the clipboard. Sharing remains manual.
+
 ## Prepare the next month on desktop
 
 * Select a date number to pin Day. Reorder the daily events with arrows or a grip. Rows links the table to the calendar. Resume reopens the last saved review for that month.

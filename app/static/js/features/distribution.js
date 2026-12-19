@@ -1,4 +1,4 @@
-export const labels = { png: 'PNG', pdf: 'PDF', tagged: 'Tagged PDF', weeks: 'Weekly images' };
+export const labels = { booklet:'Calendar booklet PDF',sheets:'Calendar image pages', png: 'PNG', pdf: 'PDF', tagged: 'Tagged PDF', weeks: 'Weekly images' };
 export function parts(f) {
   return f.copies.flatMap((c) => {
     const format = c.settings?.format || 'pair';
