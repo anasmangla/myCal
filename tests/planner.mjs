@@ -79,9 +79,18 @@ test('Breaks and conflicts survive month boundaries', () => {
 });
 test('Time zones use Eastern wall time in the UI and the corresponding instant in calendar files', () => {
   assert.equal(clock({ startDate: '2027-01-23', startTime: '19:00' }), '7:00 PM EST');
-  for (const day of ['2027-04-10', '2027-09-19']) {
-    assert.equal(clock({ startDate: day, startTime: '19:00' }), '7:00 PM EDT');
-    assert.equal(instant(day, '19:00').toISOString(), day + 'T23:00:00.000Z');
+  for (const [day, utc] of [
+    ['2027-04-10', '20270411T000000Z'],
+    ['2027-09-19', '20270920T000000Z'],
+  ]) {
+    const webinar = makeSchedule(month(day.slice(0, 7)))[day].find((it) =>
+      /Waqf-e-Nau.*Webinar/.test(it.event.title),
+    );
+    assert.equal(webinar.when, '8:00 PM EDT');
+    assert.equal(webinar.event.timeLabel, webinar.when);
+    assert.equal(instant(day, webinar.event.startTime).getUTCHours(), 0);
+    assert.ok(calendarText([webinar.event], 'Events').includes('DTSTART:' + utc));
+    assert.doesNotMatch(webinar.event.notes, /7:00 PM/);
   }
   assert.equal(clock({ title: 'Committee Meeting' }), 'Time to be announced');
   assert.equal(clock({ title: 'Memorial Day', federalHoliday: true }), 'All day');

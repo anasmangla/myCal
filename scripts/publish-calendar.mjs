@@ -6,7 +6,7 @@ import { calendarText } from '../app/static/js/features/calendar-file.js';
 import { USA_JAMAAT_EVENTS_2027 as national } from '../app/static/js/data/usa-jamaat-calendar-2027.js';
 import { TAHIR_ACADEMY_EVENTS as classes } from '../app/static/js/data/tahir-academy-2026-2027.js';
 import { weekdayWarning } from '../app/static/js/features/schedule.js';
-const version = new Date('2026-12-19T03:02:00Z');
+const version = new Date('2026-12-19T03:15:00Z');
 const file = new URL('../calendar.ics', import.meta.url);
 assert(!classes.some((e) => e.startDate.startsWith('2027') && /Masjid Mahdi|Baitul Majeed/i.test(e.location)));
 const combined = [

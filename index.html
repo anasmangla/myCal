@@ -328,6 +328,15 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script type="module" src="app/static/js/static-app.js"></script>
+    <script type="importmap">
+      {
+        "imports": {
+          "./app/static/js/data/usa-jamaat-calendar-2027.js": "./app/static/js/data/usa-jamaat-calendar-2027.js?v=20261218-4",
+          "./app/static/js/features/schedule.js": "./app/static/js/features/schedule.js?v=20261218-4",
+          "./app/static/js/ui/publication.js": "./app/static/js/ui/publication.js?v=20261218-4"
+        }
+      }
+    </script>
+    <script type="module" src="app/static/js/static-app.js?v=20261218-4"></script>
   </body>
 </html>
