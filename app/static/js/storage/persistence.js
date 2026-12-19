@@ -1,28 +1,60 @@
-import { getDocument, saveDocument, saveAutosave } from './indexeddb.js';
+import { commitMonth } from './indexeddb.js';
 import { saveMeta, getMeta } from './local-meta.js';
-import { nowIso } from '../utils/dates.js';
 
-let saveTimer;
-
-export async function loadDocument(docId) {
-  return getDocument(docId);
+let writes = Promise.resolve();
+let pending = 0;
+let failure;
+let retry;
+function status(text, error = false) {
+  const el = document.getElementById('lastSavedText');
+  el.textContent = text;
+  el.classList.toggle('failed', error);
+  el.disabled = !error;
 }
-
-export async function persistDocument(doc, reason = 'edit') {
-  doc.updatedAt = nowIso();
-  await saveDocument(doc);
-  await saveAutosave({ docId: doc.docId, reason, updatedAt: doc.updatedAt, snapshot: doc });
-  const meta = getMeta();
-  meta.lastDocId = doc.docId;
-  meta.lastSavedAt = doc.updatedAt;
-  saveMeta(meta);
-  return doc.updatedAt;
+export function showSaved() {
+  if (!pending && !failure) status('Saved on this device');
 }
-
+export function persistDocument(doc, reason = 'edit') {
+  doc.updatedAt = new Date().toISOString();
+  const snapshot = structuredClone(doc);
+  pending++;
+  status('Saving on this device…');
+  writes = writes
+    .catch(() => {})
+    .then(async () => {
+      try {
+        await commitMonth(snapshot, reason);
+        saveMeta({
+          ...getMeta(),
+          lastDocId: snapshot.docId,
+          lastSavedAt: snapshot.updatedAt,
+          migrationDone: true,
+        });
+        failure = null;
+        return snapshot.updatedAt;
+      } catch (err) {
+        failure = err;
+        retry = () => schedulePersist(doc, reason);
+        status('Save failed · Retry', true);
+        throw err;
+      } finally {
+        pending--;
+        showSaved();
+      }
+    });
+  return writes;
+}
 export function schedulePersist(doc, reason, onSaved) {
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(async () => {
-    const savedAt = await persistDocument(doc, reason);
-    if (onSaved) onSaved(savedAt);
-  }, 350);
+  persistDocument(doc, reason).then(onSaved).catch(console.error);
 }
+export async function flushed() {
+  await writes;
+  if (failure) throw failure;
+}
+document.getElementById('lastSavedText').addEventListener('click', () => retry?.());
+window.addEventListener('beforeunload', (e) => {
+  if (pending || failure) {
+    e.preventDefault();
+    e.returnValue = true;
+  }
+});

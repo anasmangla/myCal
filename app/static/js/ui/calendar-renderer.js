@@ -1,7 +1,7 @@
 import { buildMonthGrid, isoDate } from '../utils/dates.js';
 import { WEEKDAY_NAMES } from '../core/constants.js';
-import { mergeOccurrenceMaps, visibleEventMap } from '../features/events.js';
-import { visibleUsaJamaatEventMap } from '../features/usa-jamaat.js';
+import { decorate, paintBars, isBar } from './planner.js';
+import { today, islamicNote } from '../features/schedule.js';
 import { CELL_FONT_PRESET_OPTIONS, CELL_FONT_SIZE_OPTIONS, applyCellTextPresentation, getCellTextStyle } from '../features/cell-editor.js';
 import { previewText, escapeHtml } from '../utils/text.js';
 import { contrastTextColor } from '../utils/colors.js';
@@ -181,6 +181,7 @@ export function renderCalendar({
   state,
   audienceColors,
   onSelectDate,
+  onInspect, onDay,
   onOpenEvent,
   onOpenActions,
   onEditCellText,
@@ -214,16 +215,23 @@ export function renderCalendar({
   const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
   const visibleEnd = `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
 
-  const hiddenUsaJamaatOccurrences = new Set(state.doc.settings?.hiddenMeta?.usaJamaatOccurrences || []);
-  const hiddenUsaJamaatSeries = new Set(state.doc.settings?.hiddenMeta?.usaJamaatSeries || []);
-  const userEvents = visibleEventMap(state.doc.events, visibleStart, visibleEnd, audienceColors);
-  const usaJamaatEvents = state.doc.settings?.showUsaJamaat === false
-    ? {}
-    : visibleUsaJamaatEventMap(visibleStart, visibleEnd, hiddenUsaJamaatOccurrences, hiddenUsaJamaatSeries, state.doc.events);
-  const events = mergeOccurrenceMaps(userEvents, usaJamaatEvents);
+  const events=state.rows;
+  for(const week of grid){
+    const days=week.map(isoDate);
+    for(const [i,day] of days.entries())for(const item of events[day]||[]){
+      if(!isBar(item))continue;
+      const adjacent=index=>events[days[index]]?.some(v=>v.seriesKey===item.seriesKey);
+      if(!adjacent(i-1)&&!adjacent(i+1)){
+        item.singleSegment=true;
+        item.displayText=(item.dayNumber>1?'← ':'')+item.displayText+(item.dayNumber<item.seriesSpanDays?' →':'');
+      }
+    }
+  }
+  state.dateNotes={};
+  const current=today();
   const hiddenHolidayDates = new Set(state.doc.settings?.hiddenMeta?.holidays || []);
   const hiddenIslamicDates = new Set(state.doc.settings?.hiddenMeta?.islamic || []);
-  const holidays = state.doc.settings.showUSHolidays ? simpleUSHolidays(year, month) : new Map();
+  const holidays = state.filter==='All' && state.doc.settings.showUSHolidays ? simpleUSHolidays(year, month) : new Map();
 
   monthGrid.innerHTML = '';
   monthGrid.setAttribute('role', 'grid');
@@ -254,10 +262,13 @@ export function renderCalendar({
       }
 
       if (inMonth) {
+        const count=events[key]?.length || 0;
+        const selected=state.activeDate===key;
+        if(key===current)cell.classList.add('current');
         cell.innerHTML = `
           <div class="calendar-cell-header">
-            <button type="button" class="btn btn-sm btn-light date-action-btn no-print">...</button>
-            <div class="day-number">${day.getUTCDate()}</div>
+            <button type="button" class="date-action-btn no-print" aria-label="Add event on ${key}">${selected?'+ Add':'+'}</button>
+            <button type="button" class="day-number" aria-label="${key}, ${count} events">${count>=4?'<span>'+count+' events</span> ':''}${key===current?'Today ':''}${day.getUTCDate()}</button>
           </div>
           <div class="holiday-pill small"></div>
           <div class="event-list"></div>
@@ -265,6 +276,8 @@ export function renderCalendar({
           <div class="cell-image-strip"></div>
         `;
 
+        cell.querySelector('.day-number').onclick=(e)=>{e.stopPropagation();onDay(key)};
+        cell.addEventListener('keydown',e=>{if(e.target===cell && e.key==='Enter')onDay(key)});
         cell.addEventListener('click', () => onSelectDate({ date: key, inMonth: true }));
         cell.addEventListener('dblclick', (event) => {
           const eventChip = event.target.closest('.event-chip');
@@ -432,42 +445,17 @@ export function renderCalendar({
 
       const list = cell.querySelector('.event-list');
       (events[key] || []).forEach((item) => {
-        const chip = document.createElement('a');
-        chip.href = '#';
-        chip.className = `event-chip ${item.isHoliday ? 'holiday-chip' : ''} ${item.isUsaJamaat ? 'usa-jamaat-chip' : ''}`.trim();
-        if ((item.seriesSpanDays || 1) > 1) chip.classList.add('multi-day-event-chip');
-        chip.style.backgroundColor = item.color;
-        // Apply to both saved and newly imported Tahir Academy entries.
-        if (String(item.sourceEventId || '').startsWith('buffalo-tahir-2026-2027-')) {
-          chip.style.color = '#003366';
-        }
-        const multiDayLabel = splitMultiDayLabel(item.displayText);
-        if (multiDayLabel && (item.seriesSpanDays || 1) > 1) {
-          chip.innerHTML = `
-            <span class="chip-ribbon-day">Day ${escapeHtml(multiDayLabel.dayNumber)}</span>
-            <span class="chip-ribbon-title">${escapeHtml(multiDayLabel.title)}</span>
-          `;
-        } else {
-          chip.textContent = item.displayText;
-        }
-        chip.title = item.isUsaJamaat ? [item.title, item.notes].filter(Boolean).join('\n') : item.title || item.displayText;
-        chip.addEventListener('click', (event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          if (item.sourceType === 'user' && item.sourceEventId) {
-            onOpenEvent({ eventId: item.sourceEventId, occurrenceDate: item.occurrenceDate || key });
-          }
-        });
-        chip.addEventListener('dblclick', (event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          if (item.sourceType === 'user' && item.sourceEventId) {
-            onOpenEvent({ eventId: item.sourceEventId, occurrenceDate: item.occurrenceDate || key });
-          }
-        });
+        if (isBar(item)) return;
+        const chip = document.createElement('button');
+        chip.type='button';
+        chip.className='event-chip'+(item.isUsaJamaat?' usa-jamaat-chip':'');
+        decorate(chip,item);
+        chip.onclick=event=>{event.stopPropagation();onInspect(item)};
+        chip.ondblclick=event=>event.stopPropagation();
         chip.addEventListener('contextmenu', (event) => {
           event.preventDefault();
           event.stopPropagation();
+          if(item.event.league){onInspect(item);return}
           if (item.isHoliday) return;
           if (item.sourceType === 'user' && !item.sourceEventId) return;
           onEventContext({
@@ -483,6 +471,7 @@ export function renderCalendar({
           });
         });
         bindLongPress(chip, ({ x, y }) => {
+          if(item.event.league){onInspect(item);return}
           if (item.isHoliday) return;
           if (item.sourceType === 'user' && !item.sourceEventId) return;
           onEventContext({
@@ -497,7 +486,7 @@ export function renderCalendar({
             y,
           });
         });
-        chip.draggable = Boolean(item.sourceType === 'user' && item.sourceEventId && !item.isHoliday);
+        chip.draggable = Boolean(!item.event.league && item.sourceType === 'user' && item.sourceEventId && !item.isHoliday);
         chip.addEventListener('dragstart', (event) => {
           if (item.sourceType !== 'user' || !item.sourceEventId || item.isHoliday) return;
           event.dataTransfer.effectAllowed = 'move';
@@ -544,22 +533,22 @@ export function renderCalendar({
       if (inMonth) {
         const lines = [];
         const holidayLabel = holidays.get(key);
-        if (holidayLabel && !hiddenHolidayDates.has(key) && !usaJamaatEvents[key]?.some((item) => item.federalHoliday)) {
+        if (holidayLabel && !hiddenHolidayDates.has(key) && !events[key]?.some((item) => item.federalHoliday)) {
           lines.push(`<span class="calendar-meta-line us-holiday-note">${escapeHtml(holidayLabel)}</span>`);
         }
         if (state.doc.settings.showIslamicDates && !hiddenIslamicDates.has(key)) {
-          buildIslamicLabels(key).forEach((label) => {
-            lines.push(
-              `<span class="calendar-meta-line ${label.italic ? 'islamic-note' : ''} ${label.important ? 'islamic-important' : ''}">${escapeHtml(label.text)}</span>`
-            );
-          });
+          const meta=islamicNote(key,buildIslamicLabels(key),state.doc.settings.showUsaJamaat!==false && state.filter==='All');
+          if(meta.notice)lines.push(`<strong class="calendar-meta-line official">${escapeHtml(meta.notice)} · Jama’at</strong>`);
+          if(meta.text)lines.push(`<span class="calendar-meta-line islamic-note">${escapeHtml(meta.text)}</span>`);
         }
         const holidayPill = cell.querySelector('.holiday-pill');
         holidayPill.innerHTML = lines.join('');
+        state.dateNotes[key]=Array.from(holidayPill.children,c=>c.textContent).join(' · ');
         holidayPill.classList.toggle('has-content', lines.length > 0);
       }
 
       monthGrid.appendChild(cell);
     });
   });
+  paintBars(grid,events,onInspect);
 }

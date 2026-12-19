@@ -3,45 +3,43 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>myCal</title>
+    <link rel="icon" href="AMC_logo.png"><title>myCal</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
     <link rel="stylesheet" href="app/static/css/styles.css">
+  <link rel="stylesheet" href="app/static/css/planner.css">
   </head>
   <body>
-    <div class="container-fluid py-4 app-shell">
-      <div class="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-3 mb-4 no-print">
-        <div>
-          <h1 class="h3 mb-1">myCal Monthly Planner</h1>
+    <main class="app-shell container-fluid">
+  <header class="mast no-print">
+    <div class="identity"><img src="AMC_logo.png" alt=""><div><h1>myCal</h1><button id="lastSavedText" role="status" aria-live="polite" disabled>Opening calendar…</button></div></div>
+    <nav class="actions" aria-label="Calendar tools">
+      <button class="primary" id="addBtn"><i class="bi bi-plus-lg"></i> Add event</button>
+      <button id="printBtn"><i class="bi bi-printer"></i> Print</button>
+      <button id="shareBtn"><i class="bi bi-share"></i> Share</button>
+      <div class="dropdown">
+        <button data-bs-toggle="dropdown" aria-expanded="false" class="dropdown-toggle"><i class="bi bi-download"></i> Export</button>
+        <div class="dropdown-menu dropdown-menu-end export-menu">
+          <button class="dropdown-item" id="exportIcsBtn">Calendar file<small>One event per range or day · ICS</small></button>
+          <button class="dropdown-item" id="exportImageBtn">Image<small>Share a picture of the month · PNG</small></button>
+          <button class="dropdown-item" id="exportJsonBtn">Back up this month<small>Includes private data · JSON</small></button>
+          <button class="dropdown-item" id="exportAllBtn">Back up all months<small>For a new device or website · Includes private data</small></button>
+          <button class="dropdown-item" id="subscribeBtn">Subscribe<small>Follow updates to the public schedule</small></button>
         </div>
-        <form class="row g-2 align-items-center" id="calendarControls">
-          <div class="col-auto">
-            <select class="form-select" id="monthYearSelect" aria-label="Month and year"></select>
-          </div>
-          <div class="col-auto form-check form-switch ms-lg-2">
-            <input class="form-check-input" type="checkbox" role="switch" id="islamicToggle">
-            <label class="form-check-label" for="islamicToggle">Islamic dates</label>
-          </div>
-          <div class="col-auto form-check form-switch">
-            <input class="form-check-input" type="checkbox" role="switch" id="holidaysToggle" checked>
-            <label class="form-check-label" for="holidaysToggle">U.S. holidays</label>
-          </div>
-          <div class="col-auto form-check form-switch">
-            <input class="form-check-input" type="checkbox" role="switch" id="usaJamaatToggle" checked>
-            <label class="form-check-label" for="usaJamaatToggle">USA Jamaat</label>
-          </div>
-        </form>
       </div>
-
-      <div class="toolbar-panel no-print mb-3">
-        <div class="d-flex align-items-center justify-content-start">
-          <div class="d-flex gap-2 action-bar">
-            <div class="dropdown">
+      <div class="dropdown">
               <button class="btn btn-outline-dark btn-sm dropdown-toggle" type="button" id="settingsToggle" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
                 <i class="bi bi-sliders2 me-1" aria-hidden="true"></i>Settings
               </button>
-              <div class="dropdown-menu p-3 settings-menu" aria-labelledby="settingsToggle">
+              <div class="dropdown-menu dropdown-menu-end p-3 settings-menu" aria-labelledby="settingsToggle">
                 <div class="settings-section">
+  <strong>Saved on this device</strong>
+  <div class="settings-actions mt-2">
+    <button id="historyBtn">Recovery history</button><button id="importBtn">Import backup</button>
+    <input type="file" id="importJsonInput" hidden accept=".json,application/json">
+    <button id="clearStorageBtn" class="text-danger">Reset this month</button>
+  </div>
+</div><div class="settings-section">
                   <div class="fw-semibold small text-uppercase text-muted">Calendar colors</div>
                   <div class="settings-section-note">Tune the calendar palette and grid weight.</div>
                   <div class="settings-grid mt-2">
@@ -124,63 +122,59 @@
                   <div class="settings-actions mt-2">
                     <button type="button" class="btn btn-outline-secondary btn-sm" id="openHiddenItemsBtn" data-bs-toggle="modal" data-bs-target="#hiddenItemsModal">Hidden items</button>
                     <button type="button" class="btn btn-outline-secondary btn-sm" id="restoreHiddenItemsBtn">Restore all hidden items</button>
-                    <button type="button" class="btn btn-outline-info btn-sm" id="openShareGuideBtn" data-bs-toggle="modal" data-bs-target="#shareModal">Open share guide</button>
+                    <button type="button" class="btn btn-outline-info btn-sm" id="openShareGuideBtn" >Preview for sharing</button>
                   </div>
                   <div class="small text-muted mt-2" id="hiddenItemsSummary">Nothing hidden for this month.</div>
                 </div>
                 <button type="button" class="btn btn-link btn-sm p-0 mt-3" id="resetSettingsBtn">Reset appearance defaults</button>
               </div>
             </div>
-            <button class="btn btn-outline-primary btn-sm" type="button" id="printBtn">
-              <i class="bi bi-printer me-1" aria-hidden="true"></i>Print / Save PDF
-            </button>
-            <button class="btn btn-outline-secondary btn-sm" type="button" id="exportImageBtn">
-              <i class="bi bi-image me-1" aria-hidden="true"></i>Export image
-            </button>
-            <button class="btn btn-outline-success btn-sm" type="button" id="exportIcsBtn">
-              <i class="bi bi-calendar2-event me-1" aria-hidden="true"></i>Export ICS
-            </button>
-            <button class="btn btn-outline-info btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#shareModal" id="shareBtn">
-              <i class="bi bi-share me-1" aria-hidden="true"></i>Share
-            </button>
-            <button class="btn btn-outline-success btn-sm" type="button" id="exportJsonBtn">
-              <i class="bi bi-filetype-json me-1" aria-hidden="true"></i>Export JSON
-            </button>
-            <label class="btn btn-outline-success btn-sm mb-0" for="importJsonInput">
-              <i class="bi bi-upload me-1" aria-hidden="true"></i>Import JSON
-            </label>
-            <input type="file" id="importJsonInput" accept=".json,application/json" class="d-none">
-            <button class="btn btn-outline-dark btn-sm" type="button" id="clearStorageBtn">
-              <i class="bi bi-arrow-counterclockwise me-1" aria-hidden="true"></i>Reset saved data
-            </button>
-            <button class="btn btn-help btn-sm" type="button" data-bs-toggle="modal" data-bs-target="#helpModal">
-              <span class="help-pill">?</span>Help
-            </button>
-          </div>
-        </div>
-        <ul id="searchResults" class="list-group mt-2 small"></ul>
-      </div>
 
-      <div class="mb-3 no-print d-none" id="flashMessage"></div>
+      <button data-bs-toggle="modal" data-bs-target="#helpModal" aria-label="Help" title="Help"><i class="bi bi-question-circle"></i></button>
+    </nav>
+  </header>
+  <form id="calendarControls" class="no-print">
+    <div class="navigate"><button type="button" id="prevMonth" aria-label="Previous month"><i class="bi bi-chevron-left"></i></button>
+    <select id="monthYearSelect" aria-label="Month and year"></select>
+    <button type="button" id="nextMonth" aria-label="Next month"><i class="bi bi-chevron-right"></i></button>
+    <button type="button" id="todayBtn">Today</button></div>
+    <div class="query"><i class="bi bi-search"></i><input id="searchInput" type="search" autocomplete="off" aria-label="Search this year" placeholder="Search this year"><div hidden id="searchResults"></div></div>
+    <div class="mode"><button type="button" id="gridBtn">Month</button><button type="button" id="agendaBtn">Agenda</button></div>
+  </form>
+  <div class="filters no-print">
+    <label><input type="checkbox" id="usaJamaatToggle"> USA Jamaat</label>
+    <label><input type="checkbox" id="islamicToggle"> Islamic dates</label>
+    <label><input type="checkbox" id="holidaysToggle"> U.S. holidays</label>
+    <label class="sport"><input type="checkbox" role="switch" id="nhlToggle"> Buffalo Sabres</label>
+    <label class="sport"><input type="checkbox" role="switch" id="nflToggle"> Buffalo Bills</label>
+    <div class="scope"><select id="audienceFilter" aria-label="Filter by audience"><option value="All">All audiences</option></select>
+    <button id="saveFilter">Save view</button></div>
+  </div>
+  <aside id="undoBanner" hidden class="no-print"><span></span> <button id="undoBtn">Undo</button> <button id="dismissUndo" aria-label="Close">×</button></aside>
+  <div class="no-print" id="sportsStatus"></div><div id="alerts" class="no-print"></div>
+  <section id="agenda" hidden aria-label="Agenda" class="no-print"></section>
+  <div class="mb-3 no-print d-none" id="flashMessage"></div>
       <div class="alert alert-warning small mb-3 no-print d-none" id="calendarFitWarning" role="status" aria-live="polite"></div>
 
       <div class="sheet-preview-wrapper" id="sheetPreviewWrapper">
         <div class="calendar-sheet" id="calendarSheet">
           <div class="sheet-header">
-            <img src="AMC_logo.png" class="sheet-logo" alt="AMC logo" loading="lazy">
+            <img src="AMC_logo.png" class="sheet-logo" alt="AMC logo" loading="eager">
             <div class="calendar-title-editor">
               <h2 class="h4 mb-1" id="calendarTitle" tabindex="0" role="button" aria-label="Edit calendar title"></h2>
               <input type="text" class="form-control form-control-sm d-none" id="calendarTitleInput" maxlength="200" aria-label="Calendar title">
             </div>
+            <div id="sourceLine"></div>
           </div>
           <div class="weekday-row calendar-grid" id="weekdayHeader"></div>
           <div class="month-grid" id="calendarBody"></div>
+          <div class="legend"><span>◆ Buffalo class</span><span>● USA Jama’at</span><span>◇ National Academy</span><span>Ⅱ No classes</span><span id="printFilter"></span></div>
         </div>
       </div>
 
       <aside class="side-panel card no-print d-none" id="sidePanel" aria-label="Cell details">
         <div class="card-body">
-          <h3 class="h6" id="sidePanelTitle">Day details</h3>
+          <button type="button" class="btn-close float-end" aria-label="Close" id="closeSide"></button><h3 class="h6" id="sidePanelTitle">Day details</h3>
           <div class="mb-2">
             <label class="form-label">Note text</label>
             <textarea class="form-control" id="cellNoteInput" rows="4" placeholder="Add note text for this day"></textarea>
@@ -214,7 +208,7 @@
           <ul class="list-group list-group-flush" id="unscheduledList"></ul>
         </div>
       </aside>
-    </div>
+    </main>
 
     <div class="modal fade" id="eventModal" tabindex="-1" aria-hidden="true">
       <div class="modal-dialog modal-lg modal-dialog-scrollable">
@@ -223,7 +217,7 @@
             <div class="modal-header">
               <div>
                 <h5 class="modal-title">Event</h5>
-                <p class="text-muted small mb-0">Use weekday checkboxes for weekly recurrence. Leave start time blank for an all-day event.</p>
+                <p class="text-muted small mb-0">All times are Eastern local time. Daylight saving applies automatically.</p>
               </div>
               <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
@@ -245,25 +239,23 @@
                 <div class="col-md-6"><label class="form-label">Title</label><input class="form-control" id="title" maxlength="200" required></div>
                 <div class="col-md-3"><label class="form-label">Start date</label><input type="date" class="form-control" id="startDate" required></div>
                 <div class="col-md-3"><label class="form-label">End date</label><input type="date" class="form-control" id="endDate" required></div>
-                <div class="col-md-3"><label class="form-label">Start time</label><input type="time" class="form-control" id="startTime"><div class="form-text">Leave blank for an all-day event.</div></div>
+                <div class="col-md-3"><label class="form-label">Start time</label><input type="time" class="form-control" id="startTime"><div class="form-text">Eastern · EST or EDT</div></div>
                 <div class="col-md-3"><label class="form-label">Audience</label><select class="form-select" id="audience"></select></div>
                 <div class="col-md-6"><label class="form-label">Location</label><input class="form-control" id="location" maxlength="200"></div>
+                <div class="col-md-3"><label class="form-label" for="endTime">End time</label><input type="time" id="endTime" class="form-control"></div>
+                <div class="col-md-5"><label class="form-label" for="timing">Without a start time</label><select class="form-select" id="timing"><option value="pending">Time to be announced</option><option value="day">All day</option></select></div>
+                <div class="col-md-4"><label class="form-label" for="eventVisibility">Visibility</label><select id="eventVisibility" class="form-select"><option value="public">Public</option><option value="private">Private</option></select></div>
                 <input type="hidden" id="recurrenceType" value="none">
-                <div class="col-md-12" id="weeklyOptions">
+                <details class="col-md-12" id="weeklyOptions"><summary>Repeat weekly</summary>
                   <div class="d-flex justify-content-between align-items-center">
                     <label class="form-label mb-1">Weekly recurrence weekdays</label>
                     <button type="button" class="btn btn-link btn-sm p-0" id="clearRecurringWeekdays">Clear weekdays</button>
                   </div>
                   <div class="d-flex flex-wrap gap-3" id="weekdayCheckboxes"></div>
                   <div class="form-text">Leave all unchecked for non-recurring events.</div>
-                </div>
+                </details>
                 <div class="col-md-12"><label class="form-label">Notes</label><textarea class="form-control" rows="3" id="notes" maxlength="5000"></textarea></div>
-                <div class="col-md-12">
-                  <label class="form-label">Custom per-day labels</label>
-                  <div class="row g-2" id="dayLabelsContainer"></div>
-                  <div class="form-text">Multi-day events auto-generate Day 1, Day 2, etc. Add overrides here if needed.</div>
                 </div>
-              </div>
             </div>
             <div class="modal-footer flex-column align-items-stretch gap-2">
               <div class="alert alert-danger small d-none mb-0" id="eventValidation" role="alert"></div>
@@ -280,135 +272,15 @@
       </div>
     </div>
 
-    <div class="modal fade" id="helpModal" tabindex="-1" aria-hidden="true" aria-labelledby="helpModalTitle">
-      <div class="modal-dialog modal-xl modal-dialog-scrollable">
-        <div class="modal-content help-modal">
-          <div class="modal-header">
-            <div>
-              <h5 class="modal-title" id="helpModalTitle">How To Use myCal</h5>
-              <p class="text-muted small mb-0">A quick guide for planning, styling, sharing, and editing notes inside the calendar.</p>
-            </div>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-          </div>
-          <div class="modal-body">
-            <div class="help-grid">
-              <section class="help-card help-card-wide">
-                <h6>Quick Start</h6>
-                <p class="small text-muted mb-2">Use this as a monthly planning board for events, notes, built-in faith/community dates, and printable sharing.</p>
-                <ul class="help-list">
-                  <li>Choose the month from the selector at the top of the page.</li>
-                  <li>Leave <code>USA Jamaat</code>, <code>Islamic dates</code>, and <code>U.S. holidays</code> on or off depending on what you want to display.</li>
-                  <li>Double-click any in-month date cell to add an event.</li>
-                  <li>Double-click any non-date box to type notes directly into that box.</li>
-                  <li>Open <code>Settings</code> to adjust colors, fonts, sizes, audience colors, hidden items, and sharing helpers.</li>
-                  <li>Use <code>Print / Save PDF</code>, <code>Export image</code>, <code>Export ICS</code>, <code>Share</code>, or <code>Export JSON</code> when you are ready to share or back up the month.</li>
-                </ul>
-              </section>
-              <section class="help-card">
-                <h6>Top Bar And Toggles</h6>
-                <ul class="help-list">
-                  <li>The month selector changes the active calendar month and updates the page title and browser tab title.</li>
-                  <li><code>Settings</code> controls calendar colors, grid lines, typography, audience chip colors, hidden item restore, and sharing helpers.</li>
-                  <li><code>Share</code> opens a month-specific message you can copy into WhatsApp, email, or your phone's share sheet.</li>
-                  <li><code>USA Jamaat</code> shows or hides the national calendar for the selected month. It is on by default.</li>
-                  <li><code>Islamic dates</code> shows or hides Islamic date labels inside day cells.</li>
-                  <li><code>U.S. holidays</code> shows or hides federal holidays.</li>
-                  <li><code>Reset saved data</code> clears the browser-saved month data for the static app.</li>
-                </ul>
-              </section>
-              <section class="help-card">
-                <h6>USA Jamaat Calendar</h6>
-                <ul class="help-list">
-                  <li>The app includes the 2026 and 2027 USA Jamaat calendars. The 2027 schedule is dated December 18, 2026.</li>
-                  <li>When a national Tahir Academy date matches a Buffalo class, the calendar shows the local class and its venue once.</li>
-                  <li>Only the events that fall within the currently selected month are shown.</li>
-                  <li>These Jamaat items are read-only feed entries, not normal user-created events.</li>
-                  <li>USA Jamaat event chips use a distinct visual style so they are easier to spot among your own events.</li>
-                  <li>Right-click or long-press a USA Jamaat event chip and choose remove to hide that occurrence on that day, or hide the full series for multi-day Jamaat events.</li>
-                  <li>Hidden Jamaat occurrences and hidden Jamaat series are stored locally for that month on your current browser.</li>
-                  <li>Turn the <code>USA Jamaat</code> toggle off if you want to hide the full Jamaat feed for the selected month.</li>
-                </ul>
-              </section>
-              <section class="help-card">
-                <h6>Working With Events</h6>
-                <ul class="help-list">
-                  <li>Double-click a regular in-month date cell to add an event quickly.</li>
-                  <li>Leave <code>Start time</code> blank if the event should be treated as all-day.</li>
-                  <li>Use the weekday checkboxes in the event form to repeat an event weekly.</li>
-                  <li>Click or double-click one of your own event chips to edit it.</li>
-                  <li>When you edit, move, or delete a recurring or multi-day event, the app asks whether to affect only the selected date or the entire series.</li>
-                  <li>Drag one of your own event chips to another in-month day cell to move it.</li>
-                  <li>Use short titles and optional notes/location so chips stay readable in the calendar grid.</li>
-                </ul>
-              </section>
-              <section class="help-card">
-                <h6>Right-Click Actions</h6>
-                <ul class="help-list">
-                  <li>Right-click a date cell to change its background color or hide holiday / Islamic labels for that day.</li>
-                  <li>Right-click or long-press one of your own event chips to modify, move, or remove that event.</li>
-                  <li>Right-click or long-press a USA Jamaat event chip to hide only that day's occurrence or the full multi-day series.</li>
-                  <li>Right-click a non-date box image to remove just that image.</li>
-                  <li>Right-click a non-date box itself to add or clear images for that box.</li>
-                </ul>
-              </section>
-              <section class="help-card">
-                <h6>Non-Date Boxes</h6>
-                <ul class="help-list">
-                  <li>Double-click a non-date box to type directly inside the box.</li>
-                  <li>Use the inline controls to change font family, font size, bold, and italic.</li>
-                  <li>Text wraps automatically and stays inside the box with scroll support for longer notes.</li>
-                  <li>Click outside the editor or press <code>Esc</code> to stop editing.</li>
-                  <li>These boxes work well for reminders, dua lists, contact notes, or overflow information that does not belong on a specific date.</li>
-                </ul>
-              </section>
-              <section class="help-card">
-                <h6>Images In Non-Date Boxes</h6>
-                <ul class="help-list">
-                  <li>Drag an image file into a non-date box to add it.</li>
-                  <li>Drag an existing thumbnail from one non-date box to another to move it.</li>
-                  <li>Drag a thumbnail to the trash bar at the bottom of the screen to remove it.</li>
-                  <li>You can also use the side panel image picker when a non-date box is selected.</li>
-                </ul>
-              </section>
-              <section class="help-card">
-                <h6>Export And Sharing</h6>
-                <ul class="help-list">
-                  <li><code>Print / Save PDF</code> creates a printable month snapshot.</li>
-                  <li><code>Export image</code> saves the visible calendar as an image.</li>
-                  <li><code>Export ICS</code> downloads the events visible in the current month, including USA Jamaat events when that toggle is on.</li>
-                  <li><code>Share</code> gives you a month-aware message for WhatsApp, email, or the device share sheet and reminds you which file type to attach.</li>
-                  <li>An ICS file is a snapshot export. If you change the calendar later, recipients will need a new file to get the updated month.</li>
-                  <li><code>Export JSON</code> and <code>Import JSON</code> let you back up or restore the saved month data.</li>
-                </ul>
-              </section>
-              <section class="help-card">
-                <h6>Saved Data</h6>
-                <ul class="help-list">
-                  <li>Your static calendar changes are saved locally in the browser.</li>
-                  <li>Font settings, colors, hidden labels, hidden Jamaat occurrences, and hidden Jamaat series are also saved locally.</li>
-                  <li>Use the hidden items tools in <code>Settings</code> if you want to review and restore anything you hid for this month.</li>
-                  <li><code>Reset saved data</code> clears the saved local month data for the static app.</li>
-                  <li>If you import JSON, the imported month replaces the current loaded document.</li>
-                  <li>If browser storage is cleared or you switch devices, local static data does not follow automatically.</li>
-                </ul>
-              </section>
-              <section class="help-card">
-                <h6>Helpful Tips</h6>
-                <ul class="help-list">
-                  <li>Keep event titles short so they fit better in printed cells.</li>
-                  <li>Use audience colors consistently so readers can scan quickly.</li>
-                  <li>Use non-date boxes for overflow notes, reminders, contacts, or announcements.</li>
-                  <li>Use PDF or image export when you want recipients to see the exact visual layout.</li>
-                  <li>Use ICS when you want recipients to import the visible month's events into another calendar app.</li>
-                </ul>
-              </section>
-            </div>
-            <p class="text-muted small mt-3 mb-0">This calendar was created by Anas Mangla. I can be reached at anas.mangla@gmail.com.</p>
-          </div>
-        </div>
-      </div>
-    </div>
-
+    <div class="modal fade" id="helpModal" tabindex="-1"><div class="modal-dialog modal-dialog-scrollable"><div class="modal-content">
+      <div class="modal-header"><h2 class="h5 mb-0">Using myCal</h2><button class="btn-close" aria-label="Close" data-bs-dismiss="modal"></button></div>
+      <div class="modal-body">
+      <h3 class="h6">Find a date</h3><p>Search the selected year by event, organizer or venue. Choose an audience and save that view to reuse it. Switch to Agenda for a day-by-day list.</p>
+      <h3 class="h6">Plan a month</h3><p>Tap a day number for the complete list, or an event to see its details. Long bars continue across weeks. The arrow points toward the rest of the event. Edit a national entry as a personal copy. Right-click or hold a date for color and label options.</p>
+      <h3 class="h6">Keep your work</h3><p>Changes stay in this browser. Settings includes recovery, backup import and reset. Export a backup before changing devices. Personal edits never enter the public subscription.</p>
+      <h3 class="h6">Share a copy</h3><p>Print, Share and Export use the current audience. Private entries start hidden. Choose large print for a numbered calendar and full details. Subscribe under Export for national events and Buffalo classes.</p>
+      <p>Optional Buffalo games refresh from ESPN. Tap a game to check the team site. Games appear in the all-audiences view and its exports. The public subscription excludes sports.</p><h3 class="h6">Schedule notes</h3><p>All times follow Eastern daylight saving rules. Islamic dates marked “est.” are calculated estimates. Use the published Jama’at dates for events.</p>
+      <div id="revisions"></div></div></div></div></div>
     <div class="modal fade" id="hiddenItemsModal" tabindex="-1" aria-hidden="true" aria-labelledby="hiddenItemsModalTitle">
       <div class="modal-dialog modal-lg modal-dialog-scrollable">
         <div class="modal-content hidden-items-modal">
@@ -431,45 +303,8 @@
       </div>
     </div>
 
-    <div class="modal fade" id="shareModal" tabindex="-1" aria-hidden="true" aria-labelledby="shareModalTitle">
-      <div class="modal-dialog modal-lg modal-dialog-scrollable">
-        <div class="modal-content share-modal">
-          <div class="modal-header">
-            <div>
-              <h5 class="modal-title" id="shareModalTitle">Share This Month</h5>
-              <p class="text-muted small mb-0">Use this guide with PDF, image, or ICS exports when sharing the current month with others.</p>
-            </div>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-          </div>
-          <div class="modal-body">
-            <div class="share-card mb-3">
-              <div class="small text-uppercase text-muted fw-semibold mb-2">Recommended message</div>
-              <textarea class="form-control share-message-preview" id="shareMessagePreview" rows="5" readonly></textarea>
-            </div>
-            <div class="share-guide-grid">
-              <section class="share-card">
-                <h6>Which File To Attach</h6>
-                <ul class="help-list">
-                  <li>Attach an <code>ICS</code> file if recipients should import the visible month's events into their own calendars.</li>
-                  <li>Attach a <code>PDF</code> or <code>image</code> if you want them to see the exact calendar layout.</li>
-                  <li>If <code>USA Jamaat</code> is on, those events are included in the export for the current month.</li>
-                </ul>
-              </section>
-              <section class="share-card">
-                <h6>Share Actions</h6>
-                <div class="d-flex flex-wrap gap-2">
-                  <button type="button" class="btn btn-outline-primary btn-sm" id="copyShareMessageBtn">Copy message</button>
-                  <button type="button" class="btn btn-outline-success btn-sm" id="copyWhatsappMessageBtn">Copy WhatsApp text</button>
-                  <button type="button" class="btn btn-outline-info btn-sm" id="nativeShareBtn">Use device share</button>
-                  <a class="btn btn-outline-success btn-sm" id="openWhatsappShareLink" href="https://wa.me/" target="_blank" rel="noopener">Open WhatsApp text</a>
-                </div>
-              </section>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
+    <dialog id="plannerDialog" aria-labelledby="panelTitle"></dialog>
+    <div id="paper"></div>
     <div class="position-fixed context-menu card shadow-sm d-none no-print" id="dateContextMenu">
       <button class="dropdown-item" id="contextAddEvent">Add event</button>
       <button class="dropdown-item" id="contextChangeColor">Change date background color</button>

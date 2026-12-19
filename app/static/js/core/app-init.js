@@ -1,3 +1,8 @@
+import {syncSports} from '../features/sports.js';
+import { setup, remember, checkpoint } from './planner.js';
+import { el, esc, close } from '../ui/planner.js';
+import { makeSchedule, today } from '../features/schedule.js';
+import { currentMonths } from '../storage/indexeddb.js';
 import { addTahirAcademySchedule } from '../data/tahir-academy-2026-2027.js';
 import { MONTH_NAMES, WEEKDAY_NAMES, AUDIENCE_CHOICES, AUDIENCE_COLORS, LEGACY_STORAGE_KEY, TITLE_STORAGE_PREFIX } from './constants.js';
 import { appState, pushUndo } from './state.js';
@@ -7,16 +12,14 @@ import { normalizeEvent } from '../models/event-model.js';
 import { renderCalendar, buildIslamicLabels, simpleUSHolidays } from '../ui/calendar-renderer.js';
 import { flash } from '../ui/toasts.js';
 import { saveActiveMonth, getActiveMonth, getMeta } from '../storage/local-meta.js';
-import { loadDocument, schedulePersist, persistDocument } from '../storage/persistence.js';
+import { schedulePersist as queueSave, persistDocument, flushed, showSaved } from '../storage/persistence.js';
 import { migrateLegacyState } from './migration.js';
 import { applyCellTextStylePatch, openCellEditor, saveCellFromPanel, updateCellText } from '../features/cell-editor.js';
 import { setCellColor } from '../features/cell-colors.js';
 import { addImageToCell, clearImagesFromCell, moveImageBetweenCells, removeImageFromCell } from '../features/attachments.js';
-import { exportDocumentIcs, exportDocumentJson, parseImportJson } from '../features/import-export.js';
+import { exportDocumentJson } from '../features/import-export.js';
 import { getSpanDays } from '../features/events.js';
 import { bindSidePanel } from '../ui/sidepanel.js';
-import { printCalendar, exportCalendarImage } from '../features/print-export.js';
-import { searchDocument } from '../features/search.js';
 import { usaJamaatSeriesLookup } from '../features/usa-jamaat.js';
 
 let eventModal;
@@ -36,7 +39,7 @@ const LEGACY_REM_TO_PT = 12;
 const monthDateFormatter = new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 const defaultThemeSettings = {
   outsideMonthColor: '#f5f5f5',
-  weekendHolidayColor: '#d9d9d9',
+  weekendHolidayColor: '#eef3f6',
   weekdayHeaderColor: '#0f172a',
   lineColor: '#d6deea',
   lineThickness: 1,
@@ -102,7 +105,7 @@ function browserTabTitle(year, month) {
 
 function syncTitle() {
   const key = titleStorageKey(appState.view.year, appState.view.month);
-  const title = localStorage.getItem(key) || appState.doc.title;
+  const title = appState.doc.title;
   appState.doc.title = title;
   document.getElementById('calendarTitle').textContent = title;
   document.getElementById('calendarTitleInput').value = title;
@@ -112,16 +115,6 @@ function syncTitle() {
 function formatMonthDate(iso) {
   if (!iso) return '';
   return monthDateFormatter.format(new Date(`${iso}T00:00:00Z`));
-}
-
-function currentShareMessage() {
-  const monthLabel = browserTabTitle(appState.view.year, appState.view.month);
-  const includesUsaJamaat = appState.doc.settings.showUsaJamaat !== false;
-  return [
-    `Here is the ${monthLabel} myCal calendar.`,
-    `If I attach an ICS file, download it and open it with your calendar app to add this month's events${includesUsaJamaat ? ' including visible USA Jamaat items' : ''}.`,
-    'If I attach a PDF or image, that file is the visual month snapshot.',
-  ].join(' ');
 }
 
 async function copyText(text) {
@@ -406,6 +399,10 @@ function hiddenItemEntries() {
     });
   });
 
+  for(const key of hiddenMeta.personal||[]){
+    const event=appState.doc.events.find(e=>'event-'+e.id===key.split('@')[0]);
+    entries.push({type:'personal',key,sortKey:'4-'+key,title:event?.title||'Personal event',meta:key.split('@')[1]||'Whole series this month'});
+  }
   return entries.sort((left, right) => left.sortKey.localeCompare(right.sortKey));
 }
 
@@ -417,7 +414,7 @@ function removeHiddenItem(type, key) {
 
 function restoreAllHiddenItems() {
   if (hiddenItemEntries().length === 0) return;
-  ['holidays', 'islamic', 'usaJamaatOccurrences', 'usaJamaatSeries'].forEach((type) => setHiddenDateSet(type, new Set()));
+  ['holidays', 'islamic', 'usaJamaatOccurrences', 'usaJamaatSeries', 'personal'].forEach((type) => setHiddenDateSet(type, new Set()));
   schedulePersist(appState.doc, 'hidden-items-restore', setLastSaved);
   rerender();
   flash('Hidden items restored for this month.');
@@ -448,10 +445,10 @@ function renderHiddenItemsUI() {
   list.innerHTML = entries.map((entry, index) => `
     <div class="hidden-item-card">
       <div class="hidden-item-body">
-        <div class="hidden-item-title">${entry.title}</div>
-        <div class="hidden-item-meta">${entry.meta}</div>
+        <div class="hidden-item-title">${esc(entry.title)}</div>
+        <div class="hidden-item-meta">${esc(entry.meta)}</div>
       </div>
-      <button type="button" class="btn btn-outline-primary btn-sm" data-hidden-type="${entry.type}" data-hidden-key="${entry.key}" aria-label="Restore hidden item ${index + 1}">Restore</button>
+      <button type="button" class="btn btn-outline-primary btn-sm" data-hidden-type="${entry.type}" data-hidden-key="${esc(entry.key)}" aria-label="Restore hidden item ${index + 1}">Restore</button>
     </div>
   `).join('');
 
@@ -465,22 +462,11 @@ function renderHiddenItemsUI() {
   });
 }
 
-function updateShareUI() {
-  const preview = document.getElementById('shareMessagePreview');
-  const nativeShareBtn = document.getElementById('nativeShareBtn');
-  const whatsappLink = document.getElementById('openWhatsappShareLink');
-  const shareMessage = currentShareMessage();
-
-  if (preview) preview.value = shareMessage;
-  if (whatsappLink) whatsappLink.href = `https://wa.me/?text=${encodeURIComponent(shareMessage)}`;
-  if (nativeShareBtn) nativeShareBtn.classList.toggle('d-none', typeof navigator.share !== 'function');
-}
-
 function fillSelects() {
   const now = new Date();
   const base = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
   const monthYearSel = document.getElementById('monthYearSelect');
-  for (let offset = -6; offset <= 12; offset += 1) {
+  for (let offset = -36; offset <= 60; offset += 1) {
     const valueDate = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth() + offset, 1));
     const year = valueDate.getUTCFullYear();
     const month = valueDate.getUTCMonth() + 1;
@@ -532,7 +518,7 @@ function renderAudienceColorSettings() {
 
 function renderUnscheduled() {
   const list = document.getElementById('unscheduledList');
-  list.innerHTML = appState.doc.unscheduled.map((item) => `<li class="list-group-item py-1 d-flex justify-content-between align-items-start"><span>${item.title || 'Untitled'} <small class="text-muted">(${item.visibility})</small></span><button class="btn btn-sm btn-link" data-unsched-id="${item.id}">Assign</button></li>`).join('');
+  list.innerHTML = appState.doc.unscheduled.map((item) => `<li class="list-group-item py-1 d-flex justify-content-between align-items-start"><span>${esc(item.title || 'Untitled')} <small class="text-muted">(${esc(item.visibility)})</small></span><button class="btn btn-sm btn-link" data-unsched-id="${esc(item.id)}">Assign</button></li>`).join('');
   list.querySelectorAll('[data-unsched-id]').forEach((btn) => btn.addEventListener('click', () => {
     const item = appState.doc.unscheduled.find((x) => x.id === btn.dataset.unschedId);
     if (!item || !appState.activeDate) return;
@@ -546,7 +532,8 @@ function renderUnscheduled() {
 
 function rerender() {
   syncTitle();
-  updateShareUI();
+  syncSports(appState,api);
+  appState.rows=makeSchedule(appState.doc,appState.filter);
   renderHiddenItemsUI();
   syncDateInputsToMonth();
   document.getElementById('monthYearSelect').value = `${appState.view.year}-${String(appState.view.month).padStart(2, '0')}`;
@@ -555,6 +542,7 @@ function rerender() {
   document.getElementById('usaJamaatToggle').checked = appState.doc.settings.showUsaJamaat !== false;
   renderCalendar({
     state: appState,
+    onDay: api.day, onInspect: api.inspect,
     audienceColors: mergedAudienceColors(),
     onSelectDate: ({ date, inMonth }) => {
       appState.activeDate = date;
@@ -641,6 +629,7 @@ function rerender() {
       toggleImageTrash(false);
     },
   });
+  api.refresh();
   renderUnscheduled();
   renderAudienceColorSettings();
   if (pendingCellEditorFocus && appState.editingCell) {
@@ -742,6 +731,7 @@ function bindThemeControls() {
   eventFontSizeInput.addEventListener('input', () => updateTheme({ eventFontSize: Number(eventFontSizeInput.value) }));
   resetSettingsBtn.addEventListener('click', () => updateTheme({ ...defaultThemeSettings }));
 
+  api.syncControls = syncControls;
   syncControls();
 }
 
@@ -874,6 +864,7 @@ function usaJamaatOverrideDraft({ occurrenceDate, seriesKey, occurrenceKey, scop
     startDate,
     endDate,
     startTime: source?.startTime || '',
+    endTime: source?.endTime || '',
     allDay: source?.allDay ?? true,
     audience: source?.audience || 'All',
     location: source?.location || '',
@@ -968,6 +959,7 @@ function moveEvent(eventId, targetDate, anchorDate) {
   const existing = appState.doc.events.find((item) => item.id === eventId);
   if (!existing || !targetDate || !anchorDate) return;
   const { start: monthStart, end: monthEnd } = monthBoundsIso();
+  appState.actionDate=anchorDate;
   if (targetDate < monthStart || targetDate > monthEnd) {
     flash('Moved event must stay within the current month.', 'danger');
     return;
@@ -1010,10 +1002,6 @@ function moveEvent(eventId, targetDate, anchorDate) {
   if (!Number.isFinite(delta) || delta === 0) return;
   const nextStart = shiftIsoDate(existing.startDate, delta);
   const nextEnd = shiftIsoDate(existing.endDate, delta);
-  if (nextStart < monthStart || nextEnd > monthEnd) {
-    flash('Moved event must stay within the current month.', 'danger');
-    return;
-  }
   const updated = {
     ...existing,
     startDate: nextStart,
@@ -1114,6 +1102,7 @@ function deleteUserEvent(eventId, occurrenceDate = '') {
   const isRecurring = event.recurrenceType && event.recurrenceType !== 'none';
   const isMultiDay = eventSpanDays(event) > 1;
   const targetOccurrenceDate = occurrenceDate || event.startDate;
+  appState.actionDate=targetOccurrenceDate;
 
   if (!isRecurring && !isMultiDay) {
     pushUndo(appState.doc);
@@ -1144,12 +1133,10 @@ function deleteUserEvent(eventId, occurrenceDate = '') {
   return true;
 }
 
-function setLastSaved(ts) {
-  appState.lastSavedAt = ts;
-  const lastSavedText = document.getElementById('lastSavedText');
-  if (lastSavedText) {
-    lastSavedText.textContent = ts ? `Last saved: ${new Date(ts).toLocaleTimeString()}` : 'Not saved yet';
-  }
+function setLastSaved(ts) {appState.lastSavedAt=ts; showSaved()}
+function schedulePersist(doc,reason,cb){
+  checkpoint(doc,reason);
+  queueSave(doc,reason,cb);
 }
 
 function openEventModal(payload) {
@@ -1185,6 +1172,11 @@ function openEventModal(payload) {
   document.getElementById('startDate').value = modalEvent.startDate || modalEvent.start_date || '';
   document.getElementById('endDate').value = modalEvent.endDate || modalEvent.end_date || modalEvent.startDate || modalEvent.start_date || '';
   document.getElementById('startTime').value = modalEvent.startTime || modalEvent.start_time || '';
+  el('weeklyOptions').open=modalEvent.recurrenceType==='weekly';
+  el('endTime').value=modalEvent.endTime||'';
+  el('eventVisibility').value=modalEvent.visibility||'public';
+  el('timing').value=modalEvent.timePending===false || (modalEvent.allDay && modalEvent.timePending==null)?'day':'pending';
+  el('eventValidation').classList.add('d-none');
   document.getElementById('location').value = modalEvent.location || '';
   document.getElementById('audience').value = modalEvent.audience || 'Unspecified';
   document.getElementById('notes').value = modalEvent.notes || '';
@@ -1205,13 +1197,9 @@ function monthBoundsIso() {
 }
 
 function syncDateInputsToMonth() {
-  const startInput = document.getElementById('startDate');
-  const endInput = document.getElementById('endDate');
   const { start, end } = monthBoundsIso();
-  startInput.min = start;
-  startInput.max = end;
-  endInput.min = start;
-  endInput.max = end;
+  el('startDate').max=end;
+  el('endDate').min=start;
 }
 
 function syncRecurrenceTypeFromWeekdays() {
@@ -1249,53 +1237,106 @@ function addQuranClassSchedule(doc) {
   return true;
 }
 
-async function loadOrCreateDoc(year, month) {
-  const monthValue = monthIso(year, month);
-  const meta = getMeta();
-  let doc = meta.lastDocId ? await loadDocument(meta.lastDocId) : null;
-  if (!doc || doc.month !== monthValue) {
-    const legacyRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
-    if (legacyRaw && !meta.migrationDone) {
-      doc = migrateLegacyState({ legacyRaw, month: monthValue, docId: uuid(), title: `${MONTH_NAMES[month - 1]} ${year}` });
-      await persistDocument(doc, 'migration');
-      meta.migrationDone = true;
-      localStorage.setItem('mycal.migration.complete', 'true');
-    } else {
-      doc = createDocumentForView({ year, month, docId: uuid() });
-      await persistDocument(doc, 'init');
-    }
-  }
-  if (addTahirAcademySchedule(doc)) {
-    await persistDocument(doc, 'tahir-academy-schedule');
-  }
-  if (addQuranClassSchedule(doc)) {
-    await persistDocument(doc, 'quran-class-schedule');
-  }
+function empty(key){
+  const [year,month]=key.split('-').map(Number);
+  return createDocumentForView({year,month,docId:uuid()});
+}
+function seed(doc){
+  const ta=addTahirAcademySchedule(doc);
+  const quran=addQuranClassSchedule(doc);
+  return ta || quran;
+}
+async function loadOrCreateDoc(year,month) {
+  const key=monthIso(year,month);
+  const saved=(await currentMonths()).get(key);
+  const legacy=localStorage.getItem(LEGACY_STORAGE_KEY);
+  const doc=saved || (legacy && !getMeta().migrationDone ?
+    migrateLegacyState({legacyRaw:legacy,month:key,docId:uuid(),title:browserTabTitle(year,month)}) : empty(key));
+  if(seed(doc)||!saved)await persistDocument(doc,saved?'local schedule':'initial');
   return doc;
 }
+let navId=0;
+async function go(key){
+  const id=++navId;
+  const [year,month]=key.split('-').map(Number);
+  try{
+    await flushed();
+    const next=await loadOrCreateDoc(year,month);
+    if(id!==navId)return;
+    appState.doc=next;
+    appState.view={year,month};
+    appState.activeDate=null; appState.editingCell=null;
+    el('sidePanel').classList.add('d-none');
+    el('undoBanner').hidden=true;
+    if(!Array.from(el('monthYearSelect').options).some(o=>o.value===key))el('monthYearSelect').add(new Option(browserTabTitle(year,month),key));
+    saveActiveMonth(key);
+    remember();applyThemeSettings();api.syncControls();rerender();
+  }catch(err){el('monthYearSelect').value=appState.doc.month;flash('Could not open month. Check device storage and retry.','danger');console.error(err)}
+}
+
+function snapshot(doc){
+  const body=el('calendarBody'),original=Array.from(body.childNodes);
+  const style=body.style.cssText, header=el('weekdayHeader').style.cssText;
+  const wrapper=el('sheetPreviewWrapper'),hidden=wrapper.hidden;
+  const warning=el('calendarFitWarning'),message=warning.textContent;
+  wrapper.hidden=false;
+  el('calendarSheet').classList.add('sizing');
+  const state={...appState,doc,rows:makeSchedule(doc,appState.filter),editingCell:null,activeDate:null};
+  try{
+    renderCalendar({state,audienceColors:mergedAudienceColors()});
+    applyCalendarAutoFit();
+    const sheet=el('calendarSheet').cloneNode(true);
+    sheet.querySelector('#sourceLine').classList.add('stamp');
+    sheet.querySelectorAll('.no-print, input, .date-action-btn').forEach(n=>n.remove());
+    sheet.querySelectorAll('[id]').forEach(n=>n.removeAttribute('id'));
+    sheet.removeAttribute('id');
+    sheet.classList.remove('sizing');
+    sheet.classList.add('copy');
+    sheet.inert=true;
+    return sheet;
+  }finally{
+    el('calendarSheet').classList.remove('sizing');
+    wrapper.hidden=hidden;body.replaceChildren(...original);body.style.cssText=style;
+    el('weekdayHeader').style.cssText=header;
+    setCalendarFitWarning(message);
+  }
+}
+const api={
+  go,empty,seed,snapshot,draw:rerender,copy:copyText,
+  add:date=>openEventModal({startDate:date,endDate:date}),
+  note:date=>openCellEditor({state:appState,date}),
+  edit(it){
+    if(it.event.league){
+      openBuiltinOverrideEditor({...it.event,id:'',builtinOverride:{sourceType:'sports',hideKey:it.occurrenceKey,hideType:'personal',message:'Saving creates a local copy and hides this game.'}});
+      return;
+    }
+    activeEventContext={...it,eventId:it.sourceEventId};
+    el('contextModifyEvent').click();
+  },
+  remove:it=>deleteUserEvent(it.sourceEventId,it.occurrenceDate),
+  hide(it,series){
+    appState.actionDate=it.occurrenceDate;
+    const target=it.isUsaJamaat?(series?'usaJamaatSeries':'usaJamaatOccurrences'):'personal';
+    ensureHiddenDate(target,series?it.seriesKey:it.occurrenceKey);
+    api.save((it.isUsaJamaat?'usa-jamaat':'personal')+(series?'-hide-series':'-hide'));
+  },
+  save(reason){schedulePersist(appState.doc,reason,setLastSaved);rerender()},
+  async replace(source,reason){
+    const doc=structuredClone(source);
+    doc.docId=uuid();
+    try{
+      await flushed();
+      await persistDocument(doc,reason);
+      close();await go(doc.month);
+      flash('Saved as a new copy. Previous versions are available in Settings.');
+    }catch(err){flash('Could not save the new copy. Check available storage.','danger')}
+  },
+};
 
 function bindMainUI() {
   const dateColorPicker = document.getElementById('dateColorPicker');
   const contextCellImageInput = document.getElementById('contextCellImageInput');
   const imageTrashDropzone = document.getElementById('imageTrashDropzone');
-  const monthYearSelect = document.getElementById('monthYearSelect');
-
-  const applySelectedMonth = async () => {
-    const [yearText, monthText] = monthYearSelect.value.split('-');
-    appState.view.month = Number(monthText);
-    appState.view.year = Number(yearText);
-    appState.editingCell = null;
-    appState.doc = await loadOrCreateDoc(appState.view.year, appState.view.month);
-    saveActiveMonth(monthIso(appState.view.year, appState.view.month));
-    rerender();
-  };
-
-  document.getElementById('calendarControls').addEventListener('submit', async (event) => {
-    event.preventDefault();
-    await applySelectedMonth();
-  });
-  monthYearSelect.addEventListener('change', applySelectedMonth);
-
   document.querySelectorAll('#weekdayCheckboxes input').forEach((checkbox) => {
     checkbox.addEventListener('change', syncRecurrenceTypeFromWeekdays);
   });
@@ -1310,10 +1351,12 @@ function bindMainUI() {
     const { start, end } = monthBoundsIso();
     const startDate = document.getElementById('startDate').value;
     const endDate = document.getElementById('endDate').value;
-    if (!startDate || !endDate || startDate < start || startDate > end || endDate < start || endDate > end) {
-      flash('Event start/end dates must stay within the selected month.', 'danger');
-      return;
-    }
+    const invalid=msg=>{el('eventValidation').textContent=msg;el('eventValidation').classList.remove('d-none')};
+    if(!el('title').value.trim())return invalid('Enter an event title.');
+    if(!startDate||!endDate||endDate<startDate||endDate<start||startDate>end||Date.parse(endDate)-Date.parse(startDate)>3660*86400000)
+      return invalid('Choose dates in order that overlap the open month, up to 10 years.');
+    if(el('endTime').value && (!el('startTime').value || (startDate===endDate&&el('endTime').value<=el('startTime').value)))
+      return invalid('Enter a start time and a later end time.');
     const editScopeMode = document.getElementById('editScopeMode').value;
     const sourceEventId = document.getElementById('editSourceEventId').value;
     const occurrenceDate = document.getElementById('editOccurrenceDate').value;
@@ -1325,7 +1368,10 @@ function bindMainUI() {
       startDate: document.getElementById('startDate').value,
       endDate: document.getElementById('endDate').value,
       startTime: document.getElementById('startTime').value,
-      allDay: !document.getElementById('startTime').value,
+      allDay: !el('startTime').value,
+      timePending: !el('startTime').value && el('timing').value==='pending',
+      endTime:el('endTime').value,
+      visibility:el('eventVisibility').value,
       location: document.getElementById('location').value.trim(),
       audience: document.getElementById('audience').value,
       notes: document.getElementById('notes').value.trim(),
@@ -1404,14 +1450,15 @@ function bindMainUI() {
 
   bindSidePanel({
     onSaveCell: () => {
-      if (!isOutsideVisibleMonth(appState.activeDate)) return;
+      if (!appState.activeDate) return;
       pushUndo(appState.doc);
       saveCellFromPanel({ state: appState });
+      el('sidePanel').classList.add('d-none');
       schedulePersist(appState.doc, 'cell-note', setLastSaved);
       rerender();
     },
     onAddImage: async (files) => {
-      if (!appState.activeDate || !files.length || !isOutsideVisibleMonth(appState.activeDate)) return;
+      if (!appState.activeDate || !files.length) return;
       await addImageToCell({ state: appState, date: appState.activeDate, file: files[0] });
       schedulePersist(appState.doc, 'attachment', setLastSaved);
       rerender();
@@ -1419,14 +1466,14 @@ function bindMainUI() {
   });
 
   document.getElementById('cellBgColor').addEventListener('input', (e) => {
-    if (!appState.activeDate || !isOutsideVisibleMonth(appState.activeDate)) return;
+    if (!appState.activeDate) return;
     const textColor = document.getElementById('cellTextColor').value;
     setCellColor(appState.doc, appState.activeDate, e.target.value, textColor);
     schedulePersist(appState.doc, 'cell-color', setLastSaved);
     rerender();
   });
   document.getElementById('cellTextColor').addEventListener('input', (e) => {
-    if (!appState.activeDate || !isOutsideVisibleMonth(appState.activeDate)) return;
+    if (!appState.activeDate) return;
     const activeCell = appState.doc.cells[appState.activeDate];
     if (!activeCell) return;
     activeCell.textColor = e.target.value || null;
@@ -1434,7 +1481,7 @@ function bindMainUI() {
     rerender();
   });
   document.getElementById('clearCellColorBtn').addEventListener('click', () => {
-    if (!appState.activeDate || !isOutsideVisibleMonth(appState.activeDate)) return;
+    if (!appState.activeDate) return;
     setCellColor(appState.doc, appState.activeDate, null);
     schedulePersist(appState.doc, 'cell-color-clear', setLastSaved);
     rerender();
@@ -1476,56 +1523,11 @@ function bindMainUI() {
   });
 
   document.getElementById('exportJsonBtn').addEventListener('click', () => exportDocumentJson(appState.doc));
-  document.getElementById('exportIcsBtn').addEventListener('click', () => exportDocumentIcs(appState.doc));
-  document.getElementById('importJsonInput').addEventListener('change', async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    try {
-      const doc = parseImportJson(await file.text());
-      appState.doc = doc;
-      await persistDocument(appState.doc, 'import');
-      rerender();
-      flash('JSON imported successfully.');
-    } catch (error) {
-      flash(`Import failed: ${error.message}`, 'danger');
-    }
-  });
-
-  document.getElementById('printBtn').addEventListener('click', printCalendar);
-  document.getElementById('exportImageBtn').addEventListener('click', async () => {
-    try { await exportCalendarImage(); } catch { flash('Image export failed.', 'danger'); }
-  });
   document.getElementById('restoreHiddenItemsBtn').addEventListener('click', restoreAllHiddenItems);
   document.getElementById('restoreAllHiddenItemsBtn').addEventListener('click', restoreAllHiddenItems);
   document.getElementById('hiddenItemsModal').addEventListener('show.bs.modal', () => {
     renderHiddenItemsUI();
   });
-  document.getElementById('shareModal').addEventListener('show.bs.modal', () => {
-    updateShareUI();
-  });
-  document.getElementById('copyShareMessageBtn').addEventListener('click', async () => {
-    const copied = await copyText(currentShareMessage());
-    flash(copied ? 'Share message copied.' : 'Could not copy the share message.', copied ? 'success' : 'danger');
-  });
-  document.getElementById('copyWhatsappMessageBtn').addEventListener('click', async () => {
-    const copied = await copyText(currentShareMessage());
-    flash(copied ? 'WhatsApp text copied.' : 'Could not copy the WhatsApp text.', copied ? 'success' : 'danger');
-  });
-  document.getElementById('nativeShareBtn').addEventListener('click', async () => {
-    if (typeof navigator.share !== 'function') return;
-    try {
-      await navigator.share({ title: browserTabTitle(appState.view.year, appState.view.month), text: currentShareMessage() });
-    } catch (error) {
-      if (error?.name !== 'AbortError') flash('Could not open the device share sheet.', 'danger');
-    }
-  });
-  document.getElementById('clearStorageBtn').addEventListener('click', async () => {
-    localStorage.removeItem(LEGACY_STORAGE_KEY);
-    appState.doc = createDocumentForView({ year: appState.view.year, month: appState.view.month, docId: uuid() });
-    await persistDocument(appState.doc, 'clear');
-    rerender();
-  });
-
   document.getElementById('addUnscheduledBtn').addEventListener('click', () => {
     const title = document.getElementById('unscheduledTitleInput').value.trim();
     if (!title) return;
@@ -1534,15 +1536,6 @@ function bindMainUI() {
     schedulePersist(appState.doc, 'unscheduled-add', setLastSaved);
     rerender();
   });
-
-  const searchInput = document.getElementById('searchInput');
-  if (searchInput) {
-    searchInput.addEventListener('input', (event) => {
-      const out = document.getElementById('searchResults');
-      const results = searchDocument(appState.doc, event.target.value, { events: true, notes: true });
-      out.innerHTML = results.slice(0, 8).map((r) => `<li class="list-group-item">${r.label}</li>`).join('');
-    });
-  }
 
   document.getElementById('contextAddEvent').addEventListener('click', () => {
     hideMenus();
@@ -1650,6 +1643,7 @@ function bindMainUI() {
   document.getElementById('contextDeleteEvent').addEventListener('click', () => {
     hideMenus();
     const { eventId, sourceType, occurrenceKey, occurrenceDate, seriesKey, seriesSpanDays } = activeEventContext;
+    appState.actionDate=occurrenceDate;
     if (sourceType === 'usa-jamaat') {
       if (!occurrenceKey) return;
       const deleteMode = seriesSpanDays > 1
@@ -1697,7 +1691,7 @@ function bindMainUI() {
 export async function initStaticApp() {
   fillSelects();
   const savedMonth = getActiveMonth();
-  const defaults = firstVisibleMonth();
+  const defaults = firstVisibleMonth(new Date(today()+'T12:00:00Z'));
   appState.view = savedMonth && /^\d{4}-\d{2}$/.test(savedMonth)
     ? { year: Number(savedMonth.slice(0, 4)), month: Number(savedMonth.slice(5, 7)) }
     : defaults;
@@ -1706,6 +1700,8 @@ export async function initStaticApp() {
   appState.doc.settings.theme = { ...defaultThemeSettings, ...(appState.doc.settings.theme || {}) };
   applyThemeSettings();
   eventModal = new bootstrap.Modal(document.getElementById('eventModal'));
+  setup(api);
+  remember();
   bindMainUI();
   bindThemeControls();
   setLastSaved(getMeta().lastSavedAt || null);

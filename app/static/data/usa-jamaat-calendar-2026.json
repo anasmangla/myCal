@@ -1,7 +1,7 @@
 {
   "year": 2026,
   "sourcePdf": "USA Jama'at Calendar 2026 Final.pdf",
-  "eventCount": 128,
+  "eventCount": 118,
   "events": [
     {
       "id": "usa-jamaat-2026-001",
@@ -77,21 +77,6 @@
       "category": "Local",
       "weekdayText": "Mon-Sun",
       "rawDateText": "5-11 Jan"
-    },
-    {
-      "id": "usa-jamaat-2026-006",
-      "source": "usa-jamaat",
-      "startDate": "2026-01-10",
-      "endDate": "2026-01-10",
-      "title": "National Amila Meeting",
-      "allDay": true,
-      "startTime": "",
-      "location": "Zoom Meeting",
-      "notes": "Organizer: National Jama'at\nVenue: Zoom Meeting",
-      "audience": "All",
-      "category": "National Jama'at",
-      "weekdayText": "Sat",
-      "rawDateText": "10 Jan"
     },
     {
       "id": "usa-jamaat-2026-007",
@@ -227,21 +212,6 @@
       "category": "Lajna Ima'illah",
       "weekdayText": "Sat",
       "rawDateText": "7 Feb"
-    },
-    {
-      "id": "usa-jamaat-2026-016",
-      "source": "usa-jamaat",
-      "startDate": "2026-02-14",
-      "endDate": "2026-02-14",
-      "title": "National Amila Meeting",
-      "allDay": true,
-      "startTime": "",
-      "location": "Zoom Meeting",
-      "notes": "Organizer: National Jama'at\nVenue: Zoom Meeting",
-      "audience": "All",
-      "category": "National Jama'at",
-      "weekdayText": "Sat",
-      "rawDateText": "14 Feb"
     },
     {
       "id": "usa-jamaat-2026-017",
@@ -422,21 +392,6 @@
       "category": "Sanat O Tijarat",
       "weekdayText": "Fri-Sun",
       "rawDateText": "27-29 Mar"
-    },
-    {
-      "id": "usa-jamaat-2026-029",
-      "source": "usa-jamaat",
-      "startDate": "2026-03-28",
-      "endDate": "2026-03-28",
-      "title": "National Amila Meeting",
-      "allDay": true,
-      "startTime": "",
-      "location": "l Bait ur Rahman, MD",
-      "notes": "Organizer: Nationa Jama'at\nVenue: l Bait ur Rahman, MD",
-      "audience": "All",
-      "category": "Nationa Jama'at",
-      "weekdayText": "Sat",
-      "rawDateText": "28 Mar"
     },
     {
       "id": "usa-jamaat-2026-030",
@@ -724,21 +679,6 @@
       "rawDateText": "9-10 May"
     },
     {
-      "id": "usa-jamaat-2026-049",
-      "source": "usa-jamaat",
-      "startDate": "2026-05-16",
-      "endDate": "2026-05-16",
-      "title": "National Amila Meeting",
-      "allDay": true,
-      "startTime": "",
-      "location": "Austin, TX",
-      "notes": "Organizer: National Jama'at\nVenue: Austin, TX",
-      "audience": "All",
-      "category": "National Jama'at",
-      "weekdayText": "Sat",
-      "rawDateText": "16 May"
-    },
-    {
       "id": "usa-jamaat-2026-050",
       "source": "usa-jamaat",
       "startDate": "2026-05-16",
@@ -917,21 +857,6 @@
       "category": "Taleem D",
       "weekdayText": "Sat-Sun",
       "rawDateText": "6-7 Jun"
-    },
-    {
-      "id": "usa-jamaat-2026-062",
-      "source": "usa-jamaat",
-      "startDate": "2026-06-13",
-      "endDate": "2026-06-13",
-      "title": "National Amila Meeting",
-      "allDay": true,
-      "startTime": "",
-      "location": "Zoom Meeting",
-      "notes": "Organizer: National Jama'at\nVenue: Zoom Meeting",
-      "audience": "All",
-      "category": "National Jama'at",
-      "weekdayText": "Sat",
-      "rawDateText": "13 Jun"
     },
     {
       "id": "usa-jamaat-2026-063",
@@ -1189,21 +1114,6 @@
       "rawDateText": "1 Aug"
     },
     {
-      "id": "usa-jamaat-2026-080",
-      "source": "usa-jamaat",
-      "startDate": "2026-08-15",
-      "endDate": "2026-08-15",
-      "title": "National Amila Meeting",
-      "allDay": true,
-      "startTime": "",
-      "location": "l Zoom Meeting",
-      "notes": "Organizer: Nationa Jama'at\nVenue: l Zoom Meeting",
-      "audience": "All",
-      "category": "Nationa Jama'at",
-      "weekdayText": "Sat",
-      "rawDateText": "15 Aug"
-    },
-    {
       "id": "usa-jamaat-2026-081",
       "source": "usa-jamaat",
       "startDate": "2026-08-15",
@@ -1337,21 +1247,6 @@
       "category": "",
       "weekdayText": "Mon",
       "rawDateText": "7 Sep"
-    },
-    {
-      "id": "usa-jamaat-2026-090",
-      "source": "usa-jamaat",
-      "startDate": "2026-09-12",
-      "endDate": "2026-09-12",
-      "title": "National Amila Meeting",
-      "allDay": true,
-      "startTime": "",
-      "location": "l Milwaukee, WI",
-      "notes": "Organizer: Nationa Jama'at\nVenue: l Milwaukee, WI",
-      "audience": "All",
-      "category": "Nationa Jama'at",
-      "weekdayText": "Sat",
-      "rawDateText": "12 Sep"
     },
     {
       "id": "usa-jamaat-2026-091",
@@ -1534,21 +1429,6 @@
       "rawDateText": "9-11 Oct"
     },
     {
-      "id": "usa-jamaat-2026-103",
-      "source": "usa-jamaat",
-      "startDate": "2026-10-10",
-      "endDate": "2026-10-10",
-      "title": "National Amila Meeting",
-      "allDay": true,
-      "startTime": "",
-      "location": "Zoom Meeting",
-      "notes": "Organizer: National Jama'at\nVenue: Zoom Meeting",
-      "audience": "All",
-      "category": "National Jama'at",
-      "weekdayText": "Sat",
-      "rawDateText": "10 Oct"
-    },
-    {
       "id": "usa-jamaat-2026-104",
       "source": "usa-jamaat",
       "startDate": "2026-10-17",
@@ -1699,21 +1579,6 @@
       "rawDateText": "13-15 Nov"
     },
     {
-      "id": "usa-jamaat-2026-114",
-      "source": "usa-jamaat",
-      "startDate": "2026-11-14",
-      "endDate": "2026-11-14",
-      "title": "National Amila Meeting",
-      "allDay": true,
-      "startTime": "",
-      "location": "Zoom Meeting",
-      "notes": "Organizer: National Jama'at\nVenue: Zoom Meeting",
-      "audience": "All",
-      "category": "National Jama'at",
-      "weekdayText": "Sat",
-      "rawDateText": "14 Nov"
-    },
-    {
       "id": "usa-jamaat-2026-115",
       "source": "usa-jamaat",
       "startDate": "2026-11-21",
@@ -1802,21 +1667,6 @@
       "category": "Tarbiyat Dept",
       "weekdayText": "Sat",
       "rawDateText": "5 Dec"
-    },
-    {
-      "id": "usa-jamaat-2026-121",
-      "source": "usa-jamaat",
-      "startDate": "2026-12-12",
-      "endDate": "2026-12-12",
-      "title": "National Amila Meeting",
-      "allDay": true,
-      "startTime": "",
-      "location": "Bait ur Rahman, MD",
-      "notes": "Organizer: National Jama'at\nVenue: Bait ur Rahman, MD",
-      "audience": "All",
-      "category": "National Jama'at",
-      "weekdayText": "Sat",
-      "rawDateText": "12 Dec"
     },
     {
       "id": "usa-jamaat-2026-122",

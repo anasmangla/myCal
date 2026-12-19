@@ -228,6 +228,7 @@ def row_to_event(row: ParsedRow, index: int) -> dict:
 def build_payload(pdf_path: Path) -> dict:
     rows = parse_pdf_rows(pdf_path)
     events = [row_to_event(row, index + 1) for index, row in enumerate(rows)]
+    events = [event for event in events if not re.search(r'national\s+a+mila\s+meeting', event['title'], re.I)]
     return {
         'year': YEAR,
         'sourcePdf': pdf_path.name,

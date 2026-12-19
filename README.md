@@ -1,5 +1,21 @@
 # myCal
 
+## Publishing the static planner
+
+Deploy `index.html`, `AMC_logo.png`, `calendar.ics` and `app/static/` together inside the site's `myCal/` directory over HTTPS. Asset and subscription links are relative. Only the static app has the mobile agenda, recovery, sharing and sports controls. The Flask app is a separate legacy entry point.
+
+Use **Export → Back up all months** in the original browser, then **Settings → Import backup** at the new address. Review the months before restoring. The JSON contains private data. Keep it off the public server. It includes the latest version of each month. Older recovery versions and device preferences stay in the original browser.
+
+All times use America/New_York. Team switches start off. Enabling one requests its season schedule from ESPN. The browser keeps a local cache and uses `data/buffalo-games.js` as a fallback. Games without a confirmed date and time stay in the schedule notice. The public feed includes the 2027 national schedule and 2026–27 Buffalo classes. Personal entries, sports and National Amila meetings are excluded.
+
+When updating the schedule, keep event IDs stable, update the revision in `scripts/publish-calendar.mjs`, then regenerate and check the subscription file before deployment.
+
+```sh
+node --experimental-default-type=module scripts/publish-calendar.mjs
+node --experimental-default-type=module scripts/publish-calendar.mjs --check
+node --experimental-default-type=module --test tests/planner.mjs
+```
+
 myCal is a local-first monthly planner. The Flask app remains in this repository, and the static GitHub Pages app (`index.html`) is now upgraded with a modular ES-module architecture for richer month documents, notes, colors, image attachments, and sharing flows.
 
 ## Static app architecture (shipping target)
